@@ -1,0 +1,107 @@
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_BACKEND_ROOT = Path(__file__).resolve().parents[2]
+_REPO_ROOT = _BACKEND_ROOT.parent
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=(
+            _BACKEND_ROOT / ".env",
+            _REPO_ROOT / ".env",
+        ),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    app_env: Literal["local", "dev", "prod"] = "local"
+    app_name: str = "Dashboard Radiología Pacífica Salud"
+
+    database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/pacifica_radiologia"
+
+    jwt_secret: str = "change-me"
+    jwt_access_token_expire_minutes: int = 60
+    jwt_algorithm: str = "HS256"
+
+    allowed_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+
+    etl_lookback_days: int = 45
+    etl_timezone: str = "America/Panama"
+    etl_excluded_modalities: str = "IO,PX"
+    etl_batch_size: int = 500
+    staff_hash_salt: str = "change-me-staff-salt"
+    # Vacío = sin filtrar por tipo de paciente (recomendado hasta validar claves locales)
+    etl_patient_class_keys: str = ""
+
+    oracle_host: str = ""
+    oracle_port: int = 1521
+    oracle_service_name: str = ""
+    oracle_user: str = ""
+    oracle_password: str = ""
+
+    # Vista de tiempos de informe (varía por instalación RIS)
+    oracle_reporting_time_view: str = "VWREPORTINGTIME2"
+
+    min_group_size: int = 5
+
+    @property
+    def oracle_reporting_view_safe(self) -> str:
+        allowed = {"VWREPORTINGTIME1", "VWREPORTINGTIME2", "VWREPORTINGTIME3"}
+        name = self.oracle_reporting_time_view.upper().strip()
+        if name not in allowed:
+            return "VWREPORTINGTIME2"
+        return name
+    anonymize_staff: bool = False
+
+    @property
+    def excluded_modality_codes(self) -> set[str]:
+        return {c.strip().upper() for c in self.etl_excluded_modalities.split(",") if c.strip()}
+
+    @property
+    def patient_class_keys(self) -> list[int] | None:
+        raw = self.etl_patient_class_keys.strip()
+        if not raw:
+            return None
+        return [int(x.strip()) for x in raw.split(",") if x.strip()]
+
+    @property
+    def oracle_dsn(self) -> str:
+        return f"{self.oracle_host}:{self.oracle_port}/{self.oracle_service_name}"
+
+    seed_admin_email: str = "admin@pacificasalud.com"
+    seed_admin_password: str = "ChangeMe!2026"
+    seed_admin_full_name: str = "Administrador Radiología"
+
+    password_reset_expire_minutes: int = 60
+    password_min_length: int = 10
+    login_rate_limit_per_minute: int = 10
+    forgot_password_rate_limit_per_minute: int = 5
+    # Solo local: devuelve token de reset en respuesta para pruebas sin SMTP
+    password_reset_expose_token_in_local: bool = True
+
+    @property
+    def is_production(self) -> bool:
+        return self.app_env == "prod"
+
+    @property
+    def swagger_enabled(self) -> bool:
+        return self.app_env in ("local", "dev")
+
+    @property
+    def cors_origins(self) -> list[str]:
+        return [o.strip() for o in self.allowed_origins.split(",") if o.strip()]
+
+    @field_validator("jwt_access_token_expire_minutes")
+    @classmethod
+    def cap_jwt_expiry(cls, value: int) -> int:
+        return min(value, 60)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

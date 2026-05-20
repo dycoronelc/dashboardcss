@@ -1,0 +1,24 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --ps-navy: #003b71;
+  --ps-blue: #0066a4;
+  --ps-teal: #00a6a6;
+  --ps-aqua: #e6f7f7;
+  --ps-gold: #d9a441;
+  --ps-red: #d94a5b;
+  --ps-gray-50: #f7fafc;
+  --ps-gray-700: #344054;
+}
+
+body {
+  @apply bg-ps-gray50 text-ps-gray700 antialiased;
+  margin: 0;
+  min-height: 100vh;
+}
+
+#root {
+  min-height: 100vh;
+}

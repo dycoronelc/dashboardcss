@@ -1,0 +1,8 @@
+1- todos los endpoint deben tener sus guards que sean de acceso solo a usuarios autenticados.
+2- en el caso de usar JWT token debe almacenarse con hash sha256 con duración de 1 hora como maximo el token.
+3- si tienes swagger habilitado que solo sea accesible en modo desarrollo y a IP local o especifica.
+4- El acceso a los endpoint en producción debe ser siempre https.
+5- El caso de tener filtros controlar las columnas que se pueden filtrar por medio de una lista permitida.
+6- Verificar que todos tengan Rutas protegidas para usuarios autenticados.
+7- JWT solo debe ser uno por usuario y eliminarse en caso que el usuario haga logout
+8- migrar de npm a pnpm y auditar los paquetes vulnerables y críticos tanto en dev y producción.
