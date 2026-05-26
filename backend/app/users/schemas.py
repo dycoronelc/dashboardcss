@@ -28,7 +28,6 @@ class UserListResponse(BaseModel):
 
 class ForcePasswordResetResponse(BaseModel):
     message: str
-    dev_reset_token: str | None = None
 
 
 class SessionInfo(BaseModel):

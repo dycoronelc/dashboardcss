@@ -7,7 +7,9 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
+from app.core.deps import can_use_staff_filters
 from app.dashboard.filters import DashboardFilters
+from app.models.auth import User
 from app.dashboard import schemas
 
 
@@ -54,7 +56,7 @@ class DashboardService:
         self.db = db
         self.settings = settings or get_settings()
 
-    def get_filter_options(self) -> schemas.FilterOptionsResponse:
+    def get_filter_options(self, user: User) -> schemas.FilterOptionsResponse:
         sites = self._options(
             "SELECT site_id AS id, site_name AS label FROM analytics.dim_site WHERE is_active ORDER BY 2"
         )
@@ -83,22 +85,26 @@ class DashboardService:
             FROM analytics.dim_equipment WHERE is_active ORDER BY 2
             """
         )
-        radiologists = self._options(
-            """
-            SELECT staff_id AS id, display_name AS label
-            FROM analytics.dim_staff
-            WHERE staff_type = 'RADIOLOGIST' AND is_active
-            ORDER BY 2
-            """
-        )
-        technologists = self._options(
-            """
-            SELECT staff_id AS id, display_name AS label
-            FROM analytics.dim_staff
-            WHERE staff_type = 'TECHNOLOGIST' AND is_active
-            ORDER BY 2
-            """
-        )
+        if can_use_staff_filters(user):
+            radiologists = self._options(
+                """
+                SELECT staff_id AS id, display_name AS label
+                FROM analytics.dim_staff
+                WHERE staff_type = 'RADIOLOGIST' AND is_active
+                ORDER BY 2
+                """
+            )
+            technologists = self._options(
+                """
+                SELECT staff_id AS id, display_name AS label
+                FROM analytics.dim_staff
+                WHERE staff_type = 'TECHNOLOGIST' AND is_active
+                ORDER BY 2
+                """
+            )
+        else:
+            radiologists = []
+            technologists = []
         status_groups = [
             r[0]
             for r in self.db.execute(

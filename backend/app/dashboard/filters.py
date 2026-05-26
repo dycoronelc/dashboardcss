@@ -9,6 +9,7 @@ from typing import Annotated
 
 from fastapi import Depends, Query, Request
 
+from app.core.deps import PasswordChangedUser, can_use_staff_filters
 from app.core.exceptions import bad_request
 
 ALLOWED_QUERY_PARAMS = frozenset(
@@ -55,6 +56,26 @@ class DashboardFilters:
 
     def base_params(self) -> dict:
         return {"date_from": self.date_from, "date_to": self.date_to}
+
+    def audit_payload(self) -> dict:
+        payload: dict = {
+            "date_from": str(self.date_from),
+            "date_to": str(self.date_to),
+        }
+        for key in (
+            "site_id",
+            "modality_id",
+            "patient_class_id",
+            "study_id",
+            "equipment_id",
+            "radiologist_id",
+            "technologist_id",
+            "status_group",
+        ):
+            value = getattr(self, key)
+            if value is not None:
+                payload[key] = value
+        return payload
 
     def agg_where_clauses(self, alias: str = "a") -> tuple[str, dict]:
         """Cláusulas AND dinámicas (evita parámetros NULL ambiguos en PostgreSQL)."""
@@ -113,6 +134,7 @@ def reject_forbidden_params(request: Request) -> None:
 
 def get_dashboard_filters(
     request: Request,
+    _user: PasswordChangedUser,
     date_from: date | None = Query(default=None, description="Inicio inclusive (YYYY-MM-DD)"),
     date_to: date | None = Query(default=None, description="Fin inclusive (YYYY-MM-DD)"),
     site_id: int | None = Query(default=None),
@@ -142,6 +164,11 @@ def get_dashboard_filters(
         status_group=status_group,
     )
     filters.validate_range()
+
+    if not can_use_staff_filters(_user):
+        if radiologist_id is not None or technologist_id is not None:
+            raise bad_request("No autorizado para filtrar por personal clínico.")
+
     return filters
 
 

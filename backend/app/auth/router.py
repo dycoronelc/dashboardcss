@@ -3,7 +3,7 @@ from fastapi import APIRouter, HTTPException, Request, status
 from app.audit.service import log_event
 from app.auth import schemas, service
 from app.core.config import get_settings
-from app.core.deps import BearerToken, CurrentUser, DbSession, get_client_ip
+from app.core.deps import BearerToken, CurrentUser, DbSession, get_client_ip, rate_limit_key
 from app.core.exceptions import too_many_requests
 from app.core.rate_limit import rate_limiter
 
@@ -18,7 +18,7 @@ FORGOT_PASSWORD_MESSAGE = (
 @router.post("/login", response_model=schemas.TokenResponse)
 def login(body: schemas.LoginRequest, request: Request, db: DbSession):
     ip = get_client_ip(request)
-    key = f"login:{ip}"
+    key = rate_limit_key("login", request, body.email.lower())
     if not rate_limiter.check(key, max_calls=settings.login_rate_limit_per_minute):
         raise too_many_requests()
 
@@ -81,15 +81,29 @@ def me(current_user: CurrentUser):
 
 @router.post("/forgot-password", response_model=schemas.ForgotPasswordResponse)
 def forgot_password(body: schemas.ForgotPasswordRequest, request: Request, db: DbSession):
-    ip = get_client_ip(request)
-    key = f"forgot:{ip}"
+    key = rate_limit_key("forgot", request, body.email.lower())
     if not rate_limiter.check(key, max_calls=settings.forgot_password_rate_limit_per_minute):
         raise too_many_requests()
 
-    dev_token = service.request_password_reset(db, email=body.email.lower())
-    return schemas.ForgotPasswordResponse(
-        message=FORGOT_PASSWORD_MESSAGE,
-        dev_reset_token=dev_token,
+    service.request_password_reset(db, email=body.email.lower())
+    return schemas.ForgotPasswordResponse(message=FORGOT_PASSWORD_MESSAGE)
+
+
+@router.post("/change-password", response_model=schemas.MessageResponse)
+def change_password(
+    body: schemas.ChangePasswordRequest,
+    current_user: CurrentUser,
+    db: DbSession,
+):
+    service.change_password(
+        db,
+        user=current_user,
+        current_password=body.current_password,
+        new_password=body.new_password,
+        confirm_password=body.confirm_password,
+    )
+    return schemas.MessageResponse(
+        message="Contraseña actualizada. Inicie sesión nuevamente."
     )
 
 

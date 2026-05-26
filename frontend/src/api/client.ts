@@ -1,6 +1,7 @@
 import type { ApiError } from "@/types/api";
 
 const TOKEN_KEY = "ps_dashboard_token";
+const TOKEN_STORAGE = sessionStorage;
 
 export function getApiBase(): string {
   const env = import.meta.env.VITE_API_URL?.trim();
@@ -8,14 +9,14 @@ export function getApiBase(): string {
 }
 
 export function getStoredToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
+  return TOKEN_STORAGE.getItem(TOKEN_KEY);
 }
 
 export function setStoredToken(token: string | null): void {
   if (token) {
-    localStorage.setItem(TOKEN_KEY, token);
+    TOKEN_STORAGE.setItem(TOKEN_KEY, token);
   } else {
-    localStorage.removeItem(TOKEN_KEY);
+    TOKEN_STORAGE.removeItem(TOKEN_KEY);
   }
 }
 

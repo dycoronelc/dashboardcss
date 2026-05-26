@@ -1,7 +1,7 @@
 from logging.config import fileConfig
 
 from alembic import context
-from sqlalchemy import engine_from_config, pool
+from sqlalchemy import engine_from_config, pool, text
 
 from app.core.config import get_settings
 from app.core.database import Base
@@ -55,6 +55,12 @@ def run_migrations_online() -> None:
     )
 
     with connectable.connect() as connection:
+        # La migración 001 crea muchas tablas; en PG corporativo suele existir
+        # idle_in_transaction_session_timeout (p. ej. 60s) y corta la conexión.
+        connection.execute(text("SET SESSION idle_in_transaction_session_timeout = '0'"))
+        connection.execute(text("SET SESSION statement_timeout = '0'"))
+        connection.execute(text("SET SESSION lock_timeout = '600s'"))
+
         context.configure(
             connection=connection,
             target_metadata=target_metadata,

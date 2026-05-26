@@ -26,10 +26,18 @@ export async function fetchMe(): Promise<UserPublic> {
   return apiRequest<UserPublic>("/api/v1/auth/me");
 }
 
-export async function forgotPassword(email: string): Promise<{
-  message: string;
-  dev_reset_token?: string | null;
-}> {
+export async function changePassword(
+  current_password: string,
+  new_password: string,
+  confirm_password: string,
+): Promise<{ message: string }> {
+  return apiRequest("/api/v1/auth/change-password", {
+    method: "POST",
+    body: JSON.stringify({ current_password, new_password, confirm_password }),
+  });
+}
+
+export async function forgotPassword(email: string): Promise<{ message: string }> {
   return apiRequest(
     "/api/v1/auth/forgot-password",
     {

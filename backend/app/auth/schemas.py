@@ -44,10 +44,12 @@ class ForgotPasswordRequest(BaseModel):
 
 class ForgotPasswordResponse(BaseModel):
     message: str
-    dev_reset_token: str | None = Field(
-        default=None,
-        description="Solo en APP_ENV=local para pruebas sin correo.",
-    )
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1)
+    new_password: str = Field(min_length=10)
+    confirm_password: str = Field(min_length=10)
 
 
 class ResetPasswordRequest(BaseModel):

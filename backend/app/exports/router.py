@@ -40,13 +40,7 @@ def export_csv(
         resource_id=normalized,
         details={
             "format": "csv",
-            "date_from": str(filters.date_from),
-            "date_to": str(filters.date_to),
-            "filters": {
-                k: v
-                for k, v in filters.base_params().items()
-                if k not in ("date_from", "date_to")
-            },
+            "filters": filters.audit_payload(),
         },
     )
 

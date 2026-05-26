@@ -192,6 +192,12 @@ def force_password_reset(
         resource_id=str(user_id),
     )
 
-    if settings.app_env == "local" and settings.password_reset_expose_token_in_local:
-        return plain_token
+    if settings.password_reset_expose_token_in_local and settings.app_env == "local":
+        import structlog
+
+        structlog.get_logger().info(
+            "password_reset_token_dev_only",
+            user_id=str(user_id),
+            token=plain_token,
+        )
     return None

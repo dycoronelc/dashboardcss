@@ -6,6 +6,8 @@ import { AuthLayout } from "@/pages/auth/AuthLayout";
 import { LoginPage } from "@/pages/auth/LoginPage";
 import { ForgotPasswordPage } from "@/pages/auth/ForgotPasswordPage";
 import { ResetPasswordPage } from "@/pages/auth/ResetPasswordPage";
+import { ChangePasswordPage } from "@/pages/auth/ChangePasswordPage";
+import { ChangePasswordRoute } from "@/components/ChangePasswordRoute";
 import { EjecutivoPage } from "@/pages/dashboard/EjecutivoPage";
 import { OperativoPage } from "@/pages/dashboard/OperativoPage";
 import { TiemposPage } from "@/pages/dashboard/TiemposPage";
@@ -22,7 +24,11 @@ export default function App() {
         <Route element={<AuthLayout />}>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-          <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+        </Route>
+
+        <Route element={<ChangePasswordRoute />}>
+          <Route path="/change-password" element={<ChangePasswordPage />} />
         </Route>
 
         <Route element={<ProtectedRoute />}>

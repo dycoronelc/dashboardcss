@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -26,11 +26,22 @@ const schema = z
 
 type FormData = z.infer<typeof schema>;
 
+function readTokenFromHash(): string | null {
+  const hash = window.location.hash.replace(/^#/, "");
+  if (!hash) return null;
+  const params = new URLSearchParams(hash);
+  return params.get("token");
+}
+
 export function ResetPasswordPage() {
-  const { token } = useParams<{ token: string }>();
   const navigate = useNavigate();
+  const [token, setToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+
+  useEffect(() => {
+    setToken(readTokenFromHash());
+  }, []);
 
   const {
     register,
@@ -44,6 +55,7 @@ export function ResetPasswordPage() {
     try {
       await resetPassword(token, data.new_password, data.confirm_password);
       setDone(true);
+      window.history.replaceState(null, "", "/reset-password");
       setTimeout(() => navigate("/login"), 2000);
     } catch (e) {
       setError(
@@ -52,10 +64,18 @@ export function ResetPasswordPage() {
     }
   };
 
+  if (token === null) {
+    return (
+      <Card>
+        <p className="text-sm text-ps-gray600">Cargando enlace…</p>
+      </Card>
+    );
+  }
+
   if (!token) {
     return (
       <Card>
-        <ErrorBanner message="Enlace inválido." />
+        <ErrorBanner message="Enlace inválido o expirado." />
         <Link to="/login" className="mt-4 inline-block text-sm text-ps-teal">
           Ir al login
         </Link>

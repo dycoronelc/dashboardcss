@@ -42,8 +42,7 @@ def activate_user(user_id: uuid.UUID, admin: AdminUser, db: DbSession):
 
 @router.post("/{user_id}/force-password-reset", response_model=schemas.ForcePasswordResetResponse)
 def force_password_reset(user_id: uuid.UUID, admin: AdminUser, db: DbSession):
-    dev_token = service.force_password_reset(db, user_id, actor_id=admin.user_id)
+    service.force_password_reset(db, user_id, actor_id=admin.user_id)
     return schemas.ForcePasswordResetResponse(
         message="Se solicitó el cambio de contraseña. Las sesiones activas fueron cerradas.",
-        dev_reset_token=dev_token,
     )

@@ -7,7 +7,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.audit.router import router as audit_router
 from app.auth.router import router as auth_router
 from app.core.config import get_settings
+from app.core.startup import validate_settings
 from app.core.database import check_database_connection
+from app.core.middleware import (
+    api_auth_guard_middleware,
+    enforce_https_middleware,
+    swagger_ip_guard_middleware,
+)
 from app.dashboard.router import router as dashboard_router
 from app.etl.router import router as etl_router
 from app.exports.router import router as exports_router
@@ -19,6 +25,7 @@ logger = structlog.get_logger()
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     settings = get_settings()
+    validate_settings(settings)
     logger.info("starting", app=settings.app_name, env=settings.app_env)
     yield
     logger.info("shutdown")
@@ -43,9 +50,21 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=settings.cors_origins,
         allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "Accept"],
     )
+
+    @application.middleware("http")
+    async def https_guard(request, call_next):
+        return await enforce_https_middleware(request, call_next)
+
+    @application.middleware("http")
+    async def swagger_guard(request, call_next):
+        return await swagger_ip_guard_middleware(request, call_next)
+
+    @application.middleware("http")
+    async def api_auth_guard(request, call_next):
+        return await api_auth_guard_middleware(request, call_next)
 
     @application.middleware("http")
     async def security_headers(request, call_next):
@@ -95,6 +114,8 @@ def create_app() -> FastAPI:
             db_error = str(exc)
 
         status = "ok" if db_ok else "degraded"
+        if settings.is_production:
+            return {"status": status}
         return {
             "status": status,
             "app_env": settings.app_env,

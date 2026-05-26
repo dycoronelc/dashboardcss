@@ -5,13 +5,14 @@
   "packageManager": "pnpm@9.15.9",
   "type": "module",
   "scripts": {
+    "preinstall": "npx --yes only-allow pnpm",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "lint": "eslint ."
   },
   "dependencies": {
-    "@hookform/resolvers": "^3.9.1",
+    "@hookform/resolvers": "^5.4.0",
     "@tanstack/react-query": "^5.62.8",
     "@tanstack/react-table": "^8.20.6",
     "clsx": "^2.1.1",
@@ -22,7 +23,7 @@
     "react-router-dom": "^6.28.0",
     "recharts": "^2.15.0",
     "tailwind-merge": "^2.6.0",
-    "zod": "^3.24.1"
+    "zod": "^4.4.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",

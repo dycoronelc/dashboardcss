@@ -38,7 +38,14 @@ export function LoginPage() {
   const onSubmit = async (data: FormData) => {
     setError(null);
     try {
-      await login(data.email.trim().toLowerCase(), data.password);
+      const { mustChangePassword } = await login(
+        data.email.trim().toLowerCase(),
+        data.password,
+      );
+      if (mustChangePassword) {
+        navigate("/change-password", { replace: true });
+        return;
+      }
       navigate("/app/dashboard/ejecutivo", { replace: true });
     } catch (e) {
       setError(

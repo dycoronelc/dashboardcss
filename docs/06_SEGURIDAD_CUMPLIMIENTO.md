@@ -6,7 +6,7 @@
 3. JWT almacenado en base de datos únicamente como hash SHA-256.
 4. Un solo JWT activo por usuario.
 5. Logout revoca/elimina sesión activa.
-6. Swagger solo en desarrollo y restringido a IP local o específica.
+6. Swagger deshabilitado por defecto en todos los entornos; solo opt-in local (`SWAGGER_ENABLED=true` en `.env` no versionado) con restricción por IP. Prohibido en producción.
 7. Producción siempre por HTTPS.
 8. Filtros controlados por allowlist de columnas.
 9. Frontend con rutas protegidas para usuarios autenticados.
@@ -65,12 +65,17 @@ Tabla `auth.user_sessions`:
 - SQLAlchemy con parámetros, nunca SQL concatenado desde filtros del usuario.
 
 ## Swagger/OpenAPI
-```python
-if settings.APP_ENV == 'prod':
-    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
-else:
-    app = FastAPI()
+
+Por defecto **no se expone** (`docs_url`, `redoc_url` y `openapi_url` en `None`), incluido `APP_ENV=local` o `dev`, para que despliegues de prueba y clones desde Git no muestren `/docs` a la auditoría.
+
+Solo el desarrollador puede activarlo en su `.env` local (gitignored):
+
+```env
+SWAGGER_ENABLED=true
+SWAGGER_ALLOWED_IPS=127.0.0.1,::1
 ```
+
+En `APP_ENV=prod`, `SWAGGER_ENABLED` se ignora y queda siempre deshabilitado.
 
 ## Auditoría
 Registrar:

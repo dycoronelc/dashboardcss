@@ -16,6 +16,9 @@ from app.core.security import (
     validate_password_strength,
     verify_password,
 )
+
+# Hash bcrypt fijo para igualar tiempo de verificación cuando el usuario no existe (F-10)
+_DUMMY_PASSWORD_HASH = "$2b$12$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6LfuOXzu5AmS6WZe"
 from app.models.auth import PasswordResetToken, User, UserSession
 
 
@@ -31,6 +34,7 @@ def _revoke_active_sessions(db: Session, user_id: uuid.UUID) -> None:
 def authenticate_user(db: Session, email: str, password: str) -> User:
     user = db.scalar(select(User).where(User.email == email))
     if user is None or not user.is_active:
+        verify_password(password, _DUMMY_PASSWORD_HASH)
         raise unauthorized("Credenciales inválidas.")
     if not verify_password(password, user.password_hash):
         raise unauthorized("Credenciales inválidas.")
@@ -123,9 +127,40 @@ def request_password_reset(
     )
     db.commit()
 
-    if settings.app_env == "local" and settings.password_reset_expose_token_in_local:
-        return plain_token
+    if settings.password_reset_expose_token_in_local and settings.app_env == "local":
+        import structlog
+
+        structlog.get_logger().info(
+            "password_reset_token_dev_only",
+            email=email,
+            token=plain_token,
+        )
     return None
+
+
+def change_password(
+    db: Session,
+    *,
+    user: User,
+    current_password: str,
+    new_password: str,
+    confirm_password: str,
+    settings: Settings | None = None,
+) -> None:
+    settings = settings or get_settings()
+    if new_password != confirm_password:
+        raise bad_request("Las contraseñas no coinciden.")
+    if not verify_password(current_password, user.password_hash):
+        raise unauthorized("Contraseña actual incorrecta.")
+    try:
+        validate_password_strength(new_password, settings)
+    except ValueError as exc:
+        raise bad_request(str(exc)) from exc
+
+    user.password_hash = hash_password(new_password)
+    user.must_change_password = False
+    _revoke_active_sessions(db, user.user_id)
+    db.commit()
 
 
 def reset_password(

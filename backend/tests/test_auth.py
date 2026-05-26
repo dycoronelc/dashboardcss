@@ -25,7 +25,7 @@ def test_me_requires_auth(client):
 def test_login_invalid_credentials(client):
     response = client.post(
         "/api/v1/auth/login",
-        json={"email": "noexiste@pacificasalud.com", "password": "WrongPass1!"},
+        json={"email": "noexiste@pacificasalud.com", "password": "__invalid-login-attempt__"},
     )
     assert response.status_code == 401
 
@@ -103,7 +103,6 @@ def test_session_stores_token_hash_not_plain(client, admin_credentials):
 
 
 def test_forgot_password_generic_message(client, admin_credentials):
-    settings = get_settings()
     response = client.post(
         "/api/v1/auth/forgot-password",
         json={"email": admin_credentials["email"]},
@@ -111,12 +110,12 @@ def test_forgot_password_generic_message(client, admin_credentials):
     assert response.status_code == 200
     data = response.json()
     assert "correo" in data["message"].lower() or "registrado" in data["message"].lower()
-    if settings.app_env == "local":
-        assert data.get("dev_reset_token")
+    assert "dev_reset_token" not in data
 
 
 def test_swagger_disabled_in_prod(monkeypatch):
     monkeypatch.setenv("APP_ENV", "prod")
+    monkeypatch.setenv("SWAGGER_ENABLED", "true")
     get_settings.cache_clear()
     prod_settings = get_settings()
     assert prod_settings.swagger_enabled is False

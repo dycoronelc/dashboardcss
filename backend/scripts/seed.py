@@ -70,6 +70,10 @@ def seed_sla_rules(db, modality_ids: dict[str, int]) -> None:
 
 def seed_admin_user(db) -> None:
     settings = get_settings()
+    if not settings.seed_admin_email.strip() or not settings.seed_admin_password:
+        raise ValueError(
+            "Defina SEED_ADMIN_EMAIL y SEED_ADMIN_PASSWORD en .env antes de ejecutar el seed."
+        )
     existing = db.scalar(select(User).where(User.email == settings.seed_admin_email))
     if existing:
         print(f"Usuario admin ya existe: {settings.seed_admin_email}")

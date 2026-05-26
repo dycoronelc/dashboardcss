@@ -17,7 +17,6 @@ type FormData = z.infer<typeof schema>;
 
 export function ForgotPasswordPage() {
   const [sent, setSent] = useState(false);
-  const [devToken, setDevToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const {
@@ -29,9 +28,8 @@ export function ForgotPasswordPage() {
   const onSubmit = async (data: FormData) => {
     setError(null);
     try {
-      const res = await forgotPassword(data.email.trim().toLowerCase());
+      await forgotPassword(data.email.trim().toLowerCase());
       setSent(true);
-      setDevToken(res.dev_reset_token ?? null);
     } catch {
       setSent(true);
     }
@@ -46,14 +44,6 @@ export function ForgotPasswordPage() {
             Si el correo está registrado, recibirá instrucciones para restablecer su
             contraseña.
           </p>
-          {devToken && (
-            <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">
-              <strong>Modo desarrollo:</strong>{" "}
-              <Link to={`/reset-password/${devToken}`} className="text-ps-teal underline">
-                Restablecer ahora
-              </Link>
-            </p>
-          )}
           <Link to="/login" className="text-ps-teal hover:underline">
             Volver al inicio de sesión
           </Link>

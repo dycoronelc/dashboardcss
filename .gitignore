@@ -20,6 +20,11 @@ htmlcov/
 .env
 .env.local
 .env.*.local
+# Copia local con secretos reales (no versionar; usar solo .env.example como plantilla)
+.env.example.raiz
+
+# Debug / logs locales (no versionar)
+docs/errores.txt
 
 # Node / frontend
 node_modules/

@@ -17,6 +17,21 @@ Plataforma analítica para el departamento de Radiología. Los datos provienen d
 
 ### 1. Base de datos PostgreSQL
 
+**Debian / Ubuntu (PostgreSQL 15+):** instale el paquete de extensiones antes de migrar:
+
+```bash
+sudo apt install postgresql-15 postgresql-15-contrib
+```
+
+Sin `postgresql-*-contrib`, `alembic upgrade head` falla con `type "citext" does not exist`. Como superusuario (`postgres`), puede precargar extensiones:
+
+```bash
+sudo -u postgres psql -d pacifica_radiologia -c "CREATE EXTENSION IF NOT EXISTS pgcrypto;"
+sudo -u postgres psql -d pacifica_radiologia -c "CREATE EXTENSION IF NOT EXISTS citext;"
+```
+
+El usuario de `DATABASE_URL` debe ser dueño de la base o tener permiso para crear extensiones.
+
 Crear la base de datos (desde `psql` o pgAdmin):
 
 ```sql
@@ -63,6 +78,15 @@ alembic upgrade head
 python -m scripts.seed
 ```
 
+En **PostgreSQL 15 / Debian**, si Alembic falla por timeout, puede crear el esquema con SQL:
+
+```bash
+psql -d pacifica_radiologia -f scripts/init_schema_postgres15.sql
+psql -d pacifica_radiologia -f scripts/seed_data_postgres15.sql
+```
+
+En pgAdmin: ejecute ambos scripts en ese orden (seed = mismo efecto que `python -m scripts.seed`).
+
 ### 5. Ejecutar API
 
 ```powershell
@@ -71,7 +95,7 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
 - Health: http://localhost:8000/health  
-- Swagger (solo `APP_ENV=local` o `dev`): http://localhost:8000/docs  
+- Swagger: **deshabilitado por defecto**. Solo en `.env` local: `SWAGGER_ENABLED=true` → http://localhost:8000/docs  
 
 ### 6. Frontend (React + Vite)
 
@@ -118,6 +142,8 @@ dashboardps/
 
 Ver carpeta [`docs/`](docs/00_README_MASTER.md), en particular:
 
+- **Despliegue Debian 12 + PostgreSQL 15:** [`docs/Deploy_Debian.md`](docs/Deploy_Debian.md)
+- **Respuesta a hallazgos de seguridad:** [`docs/RESPUESTA_HALLAZGOS.md`](docs/RESPUESTA_HALLAZGOS.md)
 - Arquitectura: `docs/01_ARQUITECTURA_GENERAL.md`
 - Modelo de datos: `docs/02_MODELO_DATOS_POSTGRES.md`
 - Seguridad: `docs/06_SEGURIDAD_CUMPLIMIENTO.md`

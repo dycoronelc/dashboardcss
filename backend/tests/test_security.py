@@ -85,8 +85,21 @@ def test_security_headers_present(client):
     assert response.headers.get("X-Frame-Options") == "DENY"
 
 
-def test_swagger_disabled_in_prod_app(monkeypatch):
+def test_swagger_disabled_by_default(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "local")
+    monkeypatch.delenv("SWAGGER_ENABLED", raising=False)
+    get_settings.cache_clear()
+    from app.main import create_app
+
+    app = create_app()
+    assert app.docs_url is None
+    assert app.openapi_url is None
+    get_settings.cache_clear()
+
+
+def test_swagger_disabled_in_prod_even_if_env_true(monkeypatch):
     monkeypatch.setenv("APP_ENV", "prod")
+    monkeypatch.setenv("SWAGGER_ENABLED", "true")
     get_settings.cache_clear()
     from app.main import create_app
 
@@ -95,36 +108,61 @@ def test_swagger_disabled_in_prod_app(monkeypatch):
     get_settings.cache_clear()
 
 
-@pytest.fixture
-def viewer_headers(client, admin_credentials):
-    """Headers de un usuario viewer para pruebas RBAC."""
-    admin_login = client.post("/api/v1/auth/login", json=admin_credentials)
-    admin_token = admin_login.json()["access_token"]
-    admin_headers = {"Authorization": f"Bearer {admin_token}"}
-
-    email = "viewer-test@pacificasalud.com"
-    create = client.post(
-        "/api/v1/users",
-        headers=admin_headers,
-        json={
-            "email": email,
-            "full_name": "Viewer Test",
-            "password": "ViewerTest1!",
-            "role": "viewer",
-        },
+def test_viewer_cannot_use_staff_filter(client, viewer_headers):
+    response = client.get(
+        "/api/v1/dashboard/summary",
+        headers=viewer_headers,
+        params={"radiologist_id": 1},
     )
-    if create.status_code not in (201, 409):
-        pytest.skip(f"No se pudo crear viewer: {create.text}")
+    assert response.status_code == 400
 
-    viewer_login = client.post(
-        "/api/v1/auth/login",
-        json={"email": email, "password": "ViewerTest1!"},
-    )
-    if viewer_login.status_code != 200:
-        pytest.skip("Login viewer falló")
-    return {"Authorization": f"Bearer {viewer_login.json()['access_token']}"}
+
+def test_csv_formula_neutralized():
+    from app.exports.csv_utils import sanitize_csv_cell, to_csv
+
+    assert sanitize_csv_cell("=cmd()") == "'=cmd()"
+    csv_text = to_csv(["name"], [["=1+1"]])
+    assert "'=1+1" in csv_text
 
 
 def test_viewer_cannot_export(client, viewer_headers):
     response = client.get("/api/v1/exports/summary.csv", headers=viewer_headers)
     assert response.status_code == 403
+
+
+def test_dashboard_requires_auth(client):
+    response = client.get("/api/v1/dashboard/summary")
+    assert response.status_code == 401
+
+
+def test_viewer_cannot_access_audit(client, viewer_headers):
+    response = client.get("/api/v1/audit/events", headers=viewer_headers)
+    assert response.status_code == 403
+
+
+def test_https_required_in_production(client, monkeypatch):
+    monkeypatch.setenv("APP_ENV", "prod")
+    get_settings.cache_clear()
+    from app.main import create_app
+
+    prod = create_app()
+    with TestClient(prod, base_url="http://test") as prod_client:
+        response = prod_client.get("/api/v1/auth/me", headers={"Authorization": "Bearer x"})
+        assert response.status_code == 403
+        health = prod_client.get("/health")
+        assert health.status_code == 200
+    get_settings.cache_clear()
+
+
+def test_swagger_ip_restriction_when_explicitly_enabled(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "local")
+    monkeypatch.setenv("SWAGGER_ENABLED", "true")
+    monkeypatch.setenv("SWAGGER_ALLOWED_IPS", "203.0.113.1")
+    get_settings.cache_clear()
+    from app.main import create_app
+
+    dev_app = create_app()
+    with TestClient(dev_app) as dev_client:
+        blocked = dev_client.get("/openapi.json")
+        assert blocked.status_code == 403
+    get_settings.cache_clear()

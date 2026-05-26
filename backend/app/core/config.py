@@ -1,8 +1,8 @@
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _BACKEND_ROOT = Path(__file__).resolve().parents[2]
@@ -19,22 +19,30 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_env: Literal["local", "dev", "prod"] = "local"
+    app_env: Literal["local", "dev", "prod"] = "prod"
     app_name: str = "Dashboard Radiología Pacífica Salud"
 
     database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/pacifica_radiologia"
 
-    jwt_secret: str = "change-me"
+    jwt_secret: str = ""
     jwt_access_token_expire_minutes: int = 60
     jwt_algorithm: str = "HS256"
 
     allowed_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
+    # Swagger deshabilitado por defecto en todos los entornos (auditoría / Git).
+    # Solo activar en .env local del desarrollador: SWAGGER_ENABLED=true
+    swagger_enabled: bool = False
+    swagger_allowed_ips: str = "127.0.0.1,::1,testclient"
+
+    # En prod se fuerza True; en local/dev por defecto False (tests y uvicorn HTTP)
+    enforce_https: bool = False
+
     etl_lookback_days: int = 45
     etl_timezone: str = "America/Panama"
     etl_excluded_modalities: str = "IO,PX"
     etl_batch_size: int = 500
-    staff_hash_salt: str = "change-me-staff-salt"
+    staff_hash_salt: str = ""
     # Vacío = sin filtrar por tipo de paciente (recomendado hasta validar claves locales)
     etl_patient_class_keys: str = ""
 
@@ -73,24 +81,32 @@ class Settings(BaseSettings):
     def oracle_dsn(self) -> str:
         return f"{self.oracle_host}:{self.oracle_port}/{self.oracle_service_name}"
 
-    seed_admin_email: str = "admin@pacificasalud.com"
-    seed_admin_password: str = "ChangeMe!2026"
+    # Sin valores por defecto en código; definir en .env (ver .env.example)
+    seed_admin_email: str = ""
+    seed_admin_password: str = ""
     seed_admin_full_name: str = "Administrador Radiología"
 
     password_reset_expire_minutes: int = 60
     password_min_length: int = 10
     login_rate_limit_per_minute: int = 10
     forgot_password_rate_limit_per_minute: int = 5
-    # Solo local: devuelve token de reset en respuesta para pruebas sin SMTP
-    password_reset_expose_token_in_local: bool = True
+    # Nunca exponer token de reset en respuestas HTTP (solo logs internos si aplica)
+    password_reset_expose_token_in_local: bool = False
+
+    # IPs de proxy inversos confiables (coma-separadas) para honrar X-Forwarded-For
+    trusted_proxy_ips: str = "127.0.0.1,::1"
 
     @property
     def is_production(self) -> bool:
         return self.app_env == "prod"
 
     @property
-    def swagger_enabled(self) -> bool:
-        return self.app_env in ("local", "dev")
+    def swagger_allowed_ip_set(self) -> frozenset[str]:
+        return frozenset(ip.strip() for ip in self.swagger_allowed_ips.split(",") if ip.strip())
+
+    @property
+    def trusted_proxy_ip_set(self) -> frozenset[str]:
+        return frozenset(ip.strip() for ip in self.trusted_proxy_ips.split(",") if ip.strip())
 
     @property
     def cors_origins(self) -> list[str]:
@@ -100,6 +116,16 @@ class Settings(BaseSettings):
     @classmethod
     def cap_jwt_expiry(cls, value: int) -> int:
         return min(value, 60)
+
+    @model_validator(mode="after")
+    def production_hardening(self) -> Self:
+        if self.app_env == "prod":
+            object.__setattr__(self, "password_reset_expose_token_in_local", False)
+            object.__setattr__(self, "enforce_https", True)
+            object.__setattr__(self, "swagger_enabled", False)
+        if self.app_env == "local":
+            object.__setattr__(self, "enforce_https", False)
+        return self
 
 
 @lru_cache
