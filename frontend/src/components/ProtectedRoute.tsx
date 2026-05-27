@@ -3,7 +3,7 @@ import { useAuth } from "@/context/AuthContext";
 import { PageLoading } from "@/components/LoadingSkeleton";
 
 export function ProtectedRoute() {
-  const { isAuthenticated, isLoading, user } = useAuth();
+  const { isAuthenticated, isLoading, requiresPasswordChange } = useAuth();
   const location = useLocation();
 
   if (isLoading) {
@@ -18,7 +18,7 @@ export function ProtectedRoute() {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  if (user?.must_change_password) {
+  if (requiresPasswordChange) {
     return <Navigate to="/change-password" replace />;
   }
 

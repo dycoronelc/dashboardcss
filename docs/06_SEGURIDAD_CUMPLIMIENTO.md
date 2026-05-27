@@ -1,5 +1,8 @@
 # 06 — Seguridad, Privacidad y Cumplimiento
 
+> Normativa reutilizable para todos los proyectos (Cursor): **[SEGURIDAD.md](SEGURIDAD.md)**.  
+> Este archivo detalla políticas **específicas del Dashboard de Radiología**.
+
 ## Reglas obligatorias
 1. Todos los endpoints, excepto autenticación básica y healthcheck, requieren usuario autenticado.
 2. JWT con duración máxima de 1 hora.

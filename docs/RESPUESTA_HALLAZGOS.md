@@ -239,6 +239,7 @@ TRUSTED_PROXY_IPS=<ip-del-proxy-inverso>
 
 ## Referencias
 
+- Normativas reutilizables (Cursor / todos los proyectos): `docs/SEGURIDAD.md`
 - Plan de acciones, pendientes y redespliegue Debian: `docs/ACCIONES_HALLAZGOS.md`
 - Informe origen: `docs/Hallazgos.md`
 - Política interna: `docs/06_SEGURIDAD_CUMPLIMIENTO.md`

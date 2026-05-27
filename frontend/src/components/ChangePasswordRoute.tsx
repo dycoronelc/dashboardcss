@@ -4,7 +4,7 @@ import { PageLoading } from "@/components/LoadingSkeleton";
 
 /** Requiere sesión activa y must_change_password=true. */
 export function ChangePasswordRoute() {
-  const { isAuthenticated, isLoading, user } = useAuth();
+  const { isAuthenticated, isLoading, requiresPasswordChange } = useAuth();
 
   if (isLoading) {
     return (
@@ -18,7 +18,7 @@ export function ChangePasswordRoute() {
     return <Navigate to="/login" replace />;
   }
 
-  if (!user?.must_change_password) {
+  if (!requiresPasswordChange) {
     return <Navigate to="/app/dashboard/ejecutivo" replace />;
   }
 

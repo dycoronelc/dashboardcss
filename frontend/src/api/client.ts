@@ -72,6 +72,15 @@ export async function apiRequest<T>(
       setStoredToken(null);
       window.dispatchEvent(new Event("ps-auth-expired"));
     }
+    if (res.status === 403 && auth) {
+      const detail = parseErrorMessage(data, "");
+      if (detail.toLowerCase().includes("cambiar la contraseña")) {
+        window.dispatchEvent(new Event("ps-must-change-password"));
+        if (!window.location.pathname.startsWith("/change-password")) {
+          window.location.assign("/change-password");
+        }
+      }
+    }
     throw new ApiRequestError(
       res.status,
       parseErrorMessage(data, res.statusText || "Error de solicitud"),

@@ -19,7 +19,7 @@ const schema = z.object({
 type FormData = z.infer<typeof schema>;
 
 export function LoginPage() {
-  const { login, isAuthenticated } = useAuth();
+  const { login, isAuthenticated, requiresPasswordChange } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [error, setError] = useState<string | null>(null);
@@ -31,6 +31,9 @@ export function LoginPage() {
   } = useForm<FormData>({ resolver: zodResolver(schema) });
 
   if (isAuthenticated) {
+    if (requiresPasswordChange) {
+      return <Navigate to="/change-password" replace />;
+    }
     const from = (location.state as { from?: { pathname: string } })?.from?.pathname;
     return <Navigate to={from ?? "/app/dashboard/ejecutivo"} replace />;
   }
