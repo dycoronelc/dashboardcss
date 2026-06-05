@@ -203,6 +203,7 @@ En `APP_ENV=prod`: ignorar `SWAGGER_ENABLED`; `docs_url`, `redoc_url` y `openapi
 - No versionar `.env.example.raiz`, `.env copy`, ni copias con credenciales reales.
 - Default de código: **`APP_ENV=prod`**, secretos vacíos, flags peligrosos en `false`.
 - `validate_settings()` al arranque: fallar si `JWT_SECRET` o sales son débiles en `dev`/`prod`.
+- **`DATABASE_URL` sin default en código**; obligatoria en `dev`/`prod`; rechazar `postgres/postgres` y contraseñas placeholder en todos los modos si la URL está definida (informe mitigación 1, jun 2026).
 
 ### 8.2 Variables típicas (backend)
 

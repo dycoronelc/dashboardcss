@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     app_env: Literal["local", "dev", "prod"] = "prod"
     app_name: str = "Dashboard Radiología Pacífica Salud"
 
-    database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/pacifica_radiologia"
+    database_url: str = ""
 
     jwt_secret: str = ""
     jwt_access_token_expire_minutes: int = 60

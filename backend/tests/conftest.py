@@ -6,9 +6,17 @@ import pytest
 from fastapi.testclient import TestClient
 
 # Entorno de pruebas (Swagger off por defecto en config)
+os.environ["PYTEST_RUNNING"] = "1"
 os.environ.setdefault("APP_ENV", "local")
 os.environ.setdefault("JWT_SECRET", secrets.token_urlsafe(32))
 os.environ.setdefault("STAFF_HASH_SALT", secrets.token_urlsafe(16))
+
+_test_url = os.environ.get("TEST_DATABASE_URL", "").strip()
+if not _test_url:
+    _test_url = os.environ.get("DATABASE_URL", "").strip()
+if not _test_url:
+    _test_url = "postgresql+psycopg://postgres:postgres@localhost:5432/pacifica_radiologia"
+os.environ["DATABASE_URL"] = _test_url
 
 # Contraseñas de prueba generadas en runtime — no hardcodear en el repositorio
 if not os.environ.get("SEED_ADMIN_PASSWORD", "").strip():
@@ -22,8 +30,8 @@ from app.main import app
 get_settings.cache_clear()
 
 
-@pytest.fixture(scope="session", autouse=True)
-def ensure_test_admin_user():
+@pytest.fixture(scope="session")
+def seeded_admin():
     """Alinea el admin de prueba en BD con SEED_ADMIN_* (sin contraseñas fijas en repo)."""
     from sqlalchemy import select
 
@@ -54,6 +62,12 @@ def ensure_test_admin_user():
             user.password_hash = password_hash
             user.is_active = True
         db.commit()
+    except Exception as exc:
+        from sqlalchemy.exc import OperationalError
+
+        if isinstance(exc, OperationalError):
+            pytest.skip(f"PostgreSQL no disponible para tests: {exc}")
+        raise
     finally:
         db.close()
     yield
@@ -74,7 +88,7 @@ def reset_rate_limiter():
 
 
 @pytest.fixture
-def client():
+def client(seeded_admin):
     with TestClient(app) as test_client:
         yield test_client
 
