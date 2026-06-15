@@ -90,6 +90,7 @@ class Settings(BaseSettings):
     password_min_length: int = 10
     login_rate_limit_per_minute: int = 10
     forgot_password_rate_limit_per_minute: int = 5
+    user_create_rate_limit_per_minute: int = 10
     # Nunca exponer token de reset en respuestas HTTP (solo logs internos si aplica)
     password_reset_expose_token_in_local: bool = False
 

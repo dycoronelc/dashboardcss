@@ -1,14 +1,18 @@
 import uuid
 
+import structlog
 from fastapi import APIRouter, BackgroundTasks, Query, Request
 
 from app.audit.service import log_event
 from app.core.deps import AdminUser, DbSession, get_client_ip
 from app.etl import schemas
 from app.etl.pipeline import run_etl
+from app.etl.public_errors import ETL_PUBLIC_ERROR_MESSAGE
 from sqlalchemy import func, select
 
 from app.models.etl import EtlRun
+
+logger = structlog.get_logger()
 
 router = APIRouter(prefix="/api/v1/etl", tags=["etl"])
 
@@ -75,11 +79,28 @@ def trigger_etl(
             aggregate_rows=0,
         )
 
-    result = run_etl(db, lookback_days=lookback_days)
+    try:
+        result = run_etl(db, lookback_days=lookback_days)
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("etl_trigger_unhandled", error=str(exc))
+        return schemas.EtlTriggerResponse(
+            run_id=uuid.uuid4(),
+            status="FAILED",
+            message=ETL_PUBLIC_ERROR_MESSAGE,
+            extracted_count=0,
+            inserted_count=0,
+            skipped_count=0,
+            aggregate_rows=0,
+        )
+
+    message = result.message or "ETL finalizado."
+    if result.status.upper() == "FAILED":
+        message = ETL_PUBLIC_ERROR_MESSAGE
+
     return schemas.EtlTriggerResponse(
         run_id=uuid.UUID(result.run_id),
         status=result.status,
-        message=result.message or "ETL finalizado.",
+        message=message,
         extracted_count=result.extracted_count,
         inserted_count=result.inserted_count,
         skipped_count=result.skipped_count,

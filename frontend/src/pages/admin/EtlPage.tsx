@@ -8,6 +8,9 @@ import { ErrorBanner } from "@/components/ErrorBanner";
 import { PageLoading } from "@/components/LoadingSkeleton";
 import { formatDateTime, formatNumber } from "@/lib/utils";
 
+const ETL_ERROR_MESSAGE =
+  "Ocurrió un error al ejecutar el proceso ETL. Por favor, contacte a soporte.";
+
 function statusColor(status: string) {
   const s = status.toUpperCase();
   if (s === "SUCCESS" || s === "COMPLETED") return "text-ps-teal";
@@ -31,9 +34,14 @@ export function EtlPage() {
   const runMutation = useMutation({
     mutationFn: (asyncRun: boolean) => triggerEtl(lookback, asyncRun),
     onSuccess: (res) => {
-      setResult(`${res.status}: ${res.message}`);
+      const msg =
+        res.status.toUpperCase() === "FAILED" ? ETL_ERROR_MESSAGE : `${res.status}: ${res.message}`;
+      setResult(msg);
       qc.invalidateQueries({ queryKey: ["etl", "runs"] });
       qc.invalidateQueries({ queryKey: ["dashboard", "filter-options"] });
+    },
+    onError: () => {
+      setResult(ETL_ERROR_MESSAGE);
     },
   });
 
@@ -98,10 +106,10 @@ export function EtlPage() {
               <dt className="text-ps-gray700/60">Omitidos</dt>
               <dd>{formatNumber(last.skipped_count ?? undefined)}</dd>
             </div>
-            {last.error_message && (
+            {last.status.toUpperCase() === "FAILED" && (
               <div className="sm:col-span-2">
                 <dt className="text-ps-red">Error</dt>
-                <dd className="text-ps-red">{last.error_message}</dd>
+                <dd className="text-ps-red">{ETL_ERROR_MESSAGE}</dd>
               </div>
             )}
           </dl>

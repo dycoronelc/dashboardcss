@@ -1,6 +1,8 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { RoleGuard } from "@/components/RoleGuard";
+import { PageLoading } from "@/components/LoadingSkeleton";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { AuthLayout } from "@/pages/auth/AuthLayout";
 import { LoginPage } from "@/pages/auth/LoginPage";
@@ -13,9 +15,24 @@ import { OperativoPage } from "@/pages/dashboard/OperativoPage";
 import { TiemposPage } from "@/pages/dashboard/TiemposPage";
 import { ProductividadPage } from "@/pages/dashboard/ProductividadPage";
 import { UtilizacionPage } from "@/pages/dashboard/UtilizacionPage";
-import { UsuariosPage } from "@/pages/admin/UsuariosPage";
-import { EtlPage } from "@/pages/admin/EtlPage";
-import { AuditoriaPage } from "@/pages/admin/AuditoriaPage";
+
+const UsuariosPage = lazy(() =>
+  import("@/pages/admin/UsuariosPage").then((m) => ({ default: m.UsuariosPage })),
+);
+const EtlPage = lazy(() =>
+  import("@/pages/admin/EtlPage").then((m) => ({ default: m.EtlPage })),
+);
+const AuditoriaPage = lazy(() =>
+  import("@/pages/admin/AuditoriaPage").then((m) => ({ default: m.AuditoriaPage })),
+);
+
+function AdminRouteFallback() {
+  return (
+    <div className="p-8">
+      <PageLoading />
+    </div>
+  );
+}
 
 export default function App() {
   return (
@@ -41,9 +58,30 @@ export default function App() {
             <Route path="dashboard/utilizacion" element={<UtilizacionPage />} />
 
             <Route element={<RoleGuard roles={["admin"]} />}>
-              <Route path="admin/usuarios" element={<UsuariosPage />} />
-              <Route path="admin/etl" element={<EtlPage />} />
-              <Route path="admin/auditoria" element={<AuditoriaPage />} />
+              <Route
+                path="admin/usuarios"
+                element={
+                  <Suspense fallback={<AdminRouteFallback />}>
+                    <UsuariosPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="admin/etl"
+                element={
+                  <Suspense fallback={<AdminRouteFallback />}>
+                    <EtlPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="admin/auditoria"
+                element={
+                  <Suspense fallback={<AdminRouteFallback />}>
+                    <AuditoriaPage />
+                  </Suspense>
+                }
+              />
             </Route>
           </Route>
         </Route>

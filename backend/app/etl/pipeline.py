@@ -15,6 +15,7 @@ from app.etl.dimensions import DimensionRegistry
 from app.etl.extractors import StudyExtractor
 from app.etl.loaders import FactLoader
 from app.etl.oracle_client import OracleClient
+from app.etl.public_errors import ETL_PUBLIC_ERROR_MESSAGE
 from app.etl.transformers import StudyTransformer
 
 logger = structlog.get_logger()
@@ -150,7 +151,7 @@ def run_etl(
             aggregate_rows=aggregate_rows,
             window_start=window_start,
             window_end=window_end,
-            message=str(exc),
+            message=ETL_PUBLIC_ERROR_MESSAGE,
         )
 
 

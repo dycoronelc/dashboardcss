@@ -1,12 +1,17 @@
 import uuid
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 
+from app.audit.service import log_event
 from app.auth.schemas import UserPublic
-from app.core.deps import AdminUser, DbSession
+from app.core.config import get_settings
+from app.core.deps import AdminUser, DbSession, get_client_ip, rate_limit_key_for_user
+from app.core.exceptions import too_many_requests
+from app.core.rate_limit import rate_limiter
 from app.users import schemas, service
 
 router = APIRouter(prefix="/api/v1/users", tags=["users"])
+settings = get_settings()
 
 
 @router.get("", response_model=schemas.UserListResponse)
@@ -16,7 +21,26 @@ def list_users(_admin: AdminUser, db: DbSession):
 
 
 @router.post("", response_model=UserPublic, status_code=201)
-def create_user(body: schemas.UserCreate, admin: AdminUser, db: DbSession):
+def create_user(
+    body: schemas.UserCreate,
+    admin: AdminUser,
+    request: Request,
+    db: DbSession,
+):
+    key = rate_limit_key_for_user("user_create", request, admin.user_id)
+    if not rate_limiter.check(key, max_calls=settings.user_create_rate_limit_per_minute):
+        log_event(
+            db,
+            event_type="user_create_rate_limited",
+            user_id=admin.user_id,
+            ip_address=get_client_ip(request),
+            user_agent=request.headers.get("User-Agent"),
+            resource_type="users",
+            details={"email": body.email.lower()},
+        )
+        raise too_many_requests(
+            "Demasiadas creaciones de usuario. Intente nuevamente en un minuto."
+        )
     return service.create_user(db, body, actor_id=admin.user_id)
 
 

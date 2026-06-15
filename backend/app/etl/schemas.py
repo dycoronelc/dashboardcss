@@ -6,6 +6,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from app.etl.public_errors import public_etl_error_message
+
 
 class EtlRunResponse(BaseModel):
     run_id: uuid.UUID
@@ -38,7 +40,7 @@ class EtlRunResponse(BaseModel):
             inserted_count=run.inserted_count,
             updated_count=run.updated_count,
             skipped_count=run.skipped_count,
-            error_message=run.error_message,
+            error_message=public_etl_error_message(run.status, run.error_message),
             metadata=run.metadata_ or {},
         )
 

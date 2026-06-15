@@ -73,9 +73,23 @@ def require_password_changed(user: CurrentUser) -> User:
 PasswordChangedUser = Annotated[User, Depends(require_password_changed)]
 
 
-def require_roles(*roles: str) -> Callable[[PasswordChangedUser], User]:
-    def _checker(user: PasswordChangedUser) -> User:
-        if user.role not in roles:
+def require_roles(*roles: str) -> Callable[..., User]:
+    allowed = frozenset(roles)
+
+    def _checker(user: PasswordChangedUser, request: Request, db: DbSession) -> User:
+        if user.role not in allowed:
+            from app.audit.service import log_event
+
+            log_event(
+                db,
+                event_type="access_denied",
+                user_id=user.user_id,
+                ip_address=get_client_ip(request),
+                user_agent=request.headers.get("User-Agent"),
+                resource_type="api",
+                resource_id=request.url.path,
+                details={"required_roles": sorted(allowed), "user_role": user.role},
+            )
             raise forbidden()
         return user
 
@@ -117,3 +131,8 @@ def rate_limit_key(prefix: str, request: Request, email: str | None = None) -> s
         digest = hashlib.sha256(email.strip().lower().encode()).hexdigest()[:16]
         return f"{prefix}:{ip}:{digest}"
     return f"{prefix}:{ip}"
+
+
+def rate_limit_key_for_user(prefix: str, request: Request, user_id) -> str:
+    ip = get_client_ip(request) or "unknown"
+    return f"{prefix}:{ip}:{user_id}"
