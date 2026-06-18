@@ -54,8 +54,11 @@ export default function App() {
             <Route path="dashboard/ejecutivo" element={<EjecutivoPage />} />
             <Route path="dashboard/operativo" element={<OperativoPage />} />
             <Route path="dashboard/tiempos" element={<TiemposPage />} />
-            <Route path="dashboard/productividad" element={<ProductividadPage />} />
             <Route path="dashboard/utilizacion" element={<UtilizacionPage />} />
+
+            <Route element={<RoleGuard roles={["admin", "radiologia_manager"]} />}>
+              <Route path="dashboard/productividad" element={<ProductividadPage />} />
+            </Route>
 
             <Route element={<RoleGuard roles={["admin"]} />}>
               <Route

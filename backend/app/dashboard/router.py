@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.core.deps import DbSession, PasswordChangedUser
+from app.core.deps import DbSession, ExportUser, PasswordChangedUser
 from app.dashboard.filters import DashboardFiltersDep
 from app.dashboard import schemas
 from app.dashboard.service import DashboardService
@@ -53,12 +53,12 @@ def sla_compliance(_user: PasswordChangedUser, db: DbSession, filters: Dashboard
 
 
 @router.get("/productivity/radiologists", response_model=list[schemas.StaffProductivityRow])
-def productivity_radiologists(_user: PasswordChangedUser, db: DbSession, filters: DashboardFiltersDep):
+def productivity_radiologists(_user: ExportUser, db: DbSession, filters: DashboardFiltersDep):
     return _svc(db).get_productivity_radiologists(filters)
 
 
 @router.get("/productivity/technologists", response_model=list[schemas.StaffProductivityRow])
-def productivity_technologists(_user: PasswordChangedUser, db: DbSession, filters: DashboardFiltersDep):
+def productivity_technologists(_user: ExportUser, db: DbSession, filters: DashboardFiltersDep):
     return _svc(db).get_productivity_technologists(filters)
 
 

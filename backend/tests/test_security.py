@@ -108,6 +108,38 @@ def test_swagger_disabled_in_prod_even_if_env_true(monkeypatch):
     get_settings.cache_clear()
 
 
+def test_viewer_cannot_access_productivity_radiologists(client, viewer_headers):
+    response = client.get(
+        "/api/v1/dashboard/productivity/radiologists",
+        headers=viewer_headers,
+    )
+    assert response.status_code == 403
+
+
+def test_viewer_cannot_access_productivity_technologists(client, viewer_headers):
+    response = client.get(
+        "/api/v1/dashboard/productivity/technologists",
+        headers=viewer_headers,
+    )
+    assert response.status_code == 403
+
+
+def test_viewer_cannot_export_productivity_radiologists(client, viewer_headers):
+    response = client.get(
+        "/api/v1/exports/productivity-radiologists.csv",
+        headers=viewer_headers,
+    )
+    assert response.status_code == 403
+
+
+def test_viewer_cannot_export_productivity_technologists(client, viewer_headers):
+    response = client.get(
+        "/api/v1/exports/productivity-technologists.csv",
+        headers=viewer_headers,
+    )
+    assert response.status_code == 403
+
+
 def test_viewer_cannot_use_staff_filter(client, viewer_headers):
     response = client.get(
         "/api/v1/dashboard/summary",

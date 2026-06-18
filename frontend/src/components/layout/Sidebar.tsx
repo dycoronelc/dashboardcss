@@ -21,7 +21,8 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   );
 
 export function Sidebar({ collapsed }: { collapsed: boolean }) {
-  const { isAdmin } = useAuth();
+  const { isAdmin, isManager } = useAuth();
+  const canViewStaffProductivity = isAdmin || isManager;
 
   return (
     <aside
@@ -59,10 +60,12 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
           <Clock size={20} />
           {!collapsed && <span>Tiempos</span>}
         </NavLink>
-        <NavLink to="/app/dashboard/productividad" className={navLinkClass} title="Productividad">
-          <BarChart3 size={20} />
-          {!collapsed && <span>Productividad</span>}
-        </NavLink>
+        {canViewStaffProductivity && (
+          <NavLink to="/app/dashboard/productividad" className={navLinkClass} title="Productividad">
+            <BarChart3 size={20} />
+            {!collapsed && <span>Productividad</span>}
+          </NavLink>
+        )}
         <NavLink to="/app/dashboard/utilizacion" className={navLinkClass} title="Utilización">
           <Wrench size={20} />
           {!collapsed && <span>Utilización</span>}
