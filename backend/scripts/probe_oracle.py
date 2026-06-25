@@ -93,14 +93,12 @@ def main() -> None:
     settings = get_settings()
     end = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
     start = end - timedelta(days=45)
-    sql = queries.build_studies_sql(
+    sql, filter_params = queries.build_studies_sql(
         settings.excluded_modality_codes,
         settings.oracle_reporting_view_safe,
         settings.patient_class_keys,
     )
-    _, mod_p = queries.build_modality_filter(settings.excluded_modality_codes)
-    _, pc_p = queries.build_patient_class_filter(settings.patient_class_keys)
-    params = {"window_start": start, "window_end": end, **mod_p, **pc_p}
+    params = {"window_start": start, "window_end": end, **filter_params}
     rows = client.fetch_all(f"SELECT COUNT(*) AS cnt FROM ({sql}) q", params)
     print("Full ETL query count:", rows)
 

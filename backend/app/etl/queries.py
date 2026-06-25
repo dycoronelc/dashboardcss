@@ -1,5 +1,11 @@
 """Consultas Oracle — sin PHI de pacientes."""
 
+from __future__ import annotations
+
+import re
+
+_MODALITY_CODE = re.compile(r"^[A-Z0-9]{1,4}$")
+
 STUDIES_SQL_TEMPLATE = """
 SELECT
   swl.site_worklist_key AS source_site_worklist_key,
@@ -92,11 +98,14 @@ WHERE swl.status_key > 90
 
 
 def build_patient_class_filter(keys: list[int] | None) -> tuple[str, dict]:
+    """Genera cláusula IN con bind parameters (:pc0, :pc1, …)."""
     if not keys:
         return "", {}
-    placeholders = []
+    placeholders: list[str] = []
     params: dict = {}
     for idx, key in enumerate(keys):
+        if not isinstance(key, int) or key < 0:
+            raise ValueError(f"patient_class_key no válido: {key!r}")
         pname = f"pc{idx}"
         placeholders.append(f":{pname}")
         params[pname] = key
@@ -105,38 +114,58 @@ def build_patient_class_filter(keys: list[int] | None) -> tuple[str, dict]:
 
 
 def build_modality_filter(excluded: set[str]) -> tuple[str, dict]:
+    """Genera exclusiones de modalidad con bind parameters (:excl0, :excl1, …)."""
     if not excluded:
         return "", {}
-    clauses = []
+    clauses: list[str] = []
     params: dict = {}
     for idx, code in enumerate(sorted(excluded)):
+        normalized = code.strip().upper()
+        if not _MODALITY_CODE.match(normalized):
+            raise ValueError(f"Código de modalidad no válido: {code!r}")
         key = f"excl{idx}"
         clauses.append(f"SUBSTR(swl.modality_type, 1, 2) <> :{key}")
-        params[key] = code
+        params[key] = normalized
     return "AND " + " AND ".join(clauses), params
+
+
+def _filter_fragments(
+    excluded: set[str],
+    patient_class_keys: list[int] | None,
+) -> tuple[str, str, dict]:
+    pc_filt, pc_params = build_patient_class_filter(patient_class_keys)
+    mod_filt, mod_params = build_modality_filter(excluded)
+    return pc_filt, mod_filt, {**pc_params, **mod_params}
 
 
 def build_studies_sql(
     excluded: set[str],
     reporting_view: str,
     patient_class_keys: list[int] | None,
-) -> str:
-    mod_filt, _ = build_modality_filter(excluded)
-    pc_filt, _ = build_patient_class_filter(patient_class_keys)
-    return STUDIES_SQL_TEMPLATE.format(
+) -> tuple[str, dict]:
+    """Devuelve SQL y bind parameters de filtros (valores nunca interpolados como literales)."""
+    pc_filt, mod_filt, filter_params = _filter_fragments(excluded, patient_class_keys)
+    sql = STUDIES_SQL_TEMPLATE.format(
         reporting_view=reporting_view,
         patient_class_filter=pc_filt,
         modality_filter=mod_filt,
     )
+    return sql, filter_params
 
 
-def build_radiologists_sql(excluded: set[str], patient_class_keys: list[int] | None) -> str:
-    mod_filt, _ = build_modality_filter(excluded)
-    pc_filt, _ = build_patient_class_filter(patient_class_keys)
-    return RADIOLOGISTS_SQL.format(patient_class_filter=pc_filt, modality_filter=mod_filt)
+def build_radiologists_sql(
+    excluded: set[str],
+    patient_class_keys: list[int] | None,
+) -> tuple[str, dict]:
+    pc_filt, mod_filt, filter_params = _filter_fragments(excluded, patient_class_keys)
+    sql = RADIOLOGISTS_SQL.format(patient_class_filter=pc_filt, modality_filter=mod_filt)
+    return sql, filter_params
 
 
-def build_technologists_sql(excluded: set[str], patient_class_keys: list[int] | None) -> str:
-    mod_filt, _ = build_modality_filter(excluded)
-    pc_filt, _ = build_patient_class_filter(patient_class_keys)
-    return TECHNOLOGISTS_SQL.format(patient_class_filter=pc_filt, modality_filter=mod_filt)
+def build_technologists_sql(
+    excluded: set[str],
+    patient_class_keys: list[int] | None,
+) -> tuple[str, dict]:
+    pc_filt, mod_filt, filter_params = _filter_fragments(excluded, patient_class_keys)
+    sql = TECHNOLOGISTS_SQL.format(patient_class_filter=pc_filt, modality_filter=mod_filt)
+    return sql, filter_params
