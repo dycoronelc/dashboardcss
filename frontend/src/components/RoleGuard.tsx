@@ -1,5 +1,6 @@
 import { Navigate, Outlet } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
+import { DEFAULT_INFORME_PATH } from "@/config/navigation";
 import type { UserRole } from "@/types/api";
 
 export function RoleGuard({ roles }: { roles: UserRole[] }) {
@@ -8,7 +9,7 @@ export function RoleGuard({ roles }: { roles: UserRole[] }) {
   if (isLoading) return null;
 
   if (!hasRole(...roles)) {
-    return <Navigate to="/app/dashboard/ejecutivo" replace />;
+    return <Navigate to={DEFAULT_INFORME_PATH} replace />;
   }
 
   return <Outlet />;

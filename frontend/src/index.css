@@ -3,13 +3,25 @@
 @tailwind utilities;
 
 :root {
-  --ps-navy: #003b71;
-  --ps-blue: #0066a4;
-  --ps-teal: #00a6a6;
-  --ps-aqua: #e6f7f7;
-  --ps-gold: #d9a441;
-  --ps-red: #d94a5b;
-  --ps-gray-50: #f7fafc;
+  /* Paleta institucional CSS — azul oficial del logo #1C457E */
+  --css-blue: #1c457e;
+  --css-navy: #153661;
+  --css-blue-light: #245a94;
+  --css-red: #c8102e;
+  --css-teal: #00857c;
+  --css-aqua: #e8f0f8;
+  --css-gold: #f0b323;
+  --css-surface: #f4f7fb;
+  --app-header-height: 4.5rem;
+
+  /* Alias legacy (clases ps-* en componentes existentes) */
+  --ps-navy: var(--css-navy);
+  --ps-blue: var(--css-blue);
+  --ps-teal: var(--css-teal);
+  --ps-aqua: var(--css-aqua);
+  --ps-gold: var(--css-gold);
+  --ps-red: var(--css-red);
+  --ps-gray-50: var(--css-surface);
   --ps-gray-700: #344054;
 }
 
@@ -17,8 +29,33 @@ body {
   @apply bg-ps-gray50 text-ps-gray700 antialiased;
   margin: 0;
   min-height: 100vh;
+  font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 #root {
   min-height: 100vh;
+}
+
+@layer components {
+  .css-brand-bar {
+    @apply h-1 w-full shrink-0;
+    background: linear-gradient(
+      90deg,
+      var(--css-red) 0%,
+      var(--css-red) 18%,
+      var(--css-blue) 18%,
+      var(--css-blue) 100%
+    );
+  }
+
+  /* Mismo tono que logo-fondo-azul.png (login) — sin gradiente para evitar “caja” visible */
+  .css-panel-blue {
+    background-color: #0050a9;
+  }
+
+  /* Altura compartida: cabecera del sidebar y del contenido principal */
+  .app-shell-header {
+    @apply flex shrink-0 items-center bg-white px-4 lg:px-6;
+    height: var(--app-header-height);
+  }
 }

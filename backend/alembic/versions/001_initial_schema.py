@@ -19,13 +19,12 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    # Extensiones y esquemas fuera de la transacción larga de Alembic.
-    with op.get_context().autocommit_block():
-        op.execute("CREATE EXTENSION IF NOT EXISTS pgcrypto")
-        op.execute("CREATE EXTENSION IF NOT EXISTS citext")
-        op.execute("CREATE SCHEMA IF NOT EXISTS auth")
-        op.execute("CREATE SCHEMA IF NOT EXISTS analytics")
-        op.execute("CREATE SCHEMA IF NOT EXISTS etl")
+    # Extensiones y esquemas (PostgreSQL permite CREATE EXTENSION en transacción).
+    op.execute("CREATE EXTENSION IF NOT EXISTS pgcrypto")
+    op.execute("CREATE EXTENSION IF NOT EXISTS citext")
+    op.execute("CREATE SCHEMA IF NOT EXISTS auth")
+    op.execute("CREATE SCHEMA IF NOT EXISTS analytics")
+    op.execute("CREATE SCHEMA IF NOT EXISTS etl")
 
     op.create_table(
         "users",

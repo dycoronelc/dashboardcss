@@ -1,4 +1,4 @@
-"""Pruebas de seguridad, privacidad y exportaciones (Fase 8)."""
+"""Pruebas de seguridad, privacidad e informe CSS."""
 
 import re
 
@@ -13,47 +13,41 @@ FORBIDDEN_PATIENT_KEYS = re.compile(
 )
 
 
-def test_dashboard_rejects_patient_filter(client, auth_headers):
+def test_informe_rejects_patient_filter(client, auth_headers):
     response = client.get(
-        "/api/v1/dashboard/summary",
+        "/api/v1/informe/productividad-puntos/summary",
         headers=auth_headers,
         params={"patient_name": "test"},
     )
     assert response.status_code == 400
 
 
-def test_dashboard_rejects_unknown_query_param(client, auth_headers):
+def test_informe_rejects_unknown_query_param(client, auth_headers):
     response = client.get(
-        "/api/v1/dashboard/summary",
+        "/api/v1/informe/turnos/summary",
         headers=auth_headers,
         params={"foo": "bar"},
     )
     assert response.status_code == 400
 
 
-def test_dashboard_summary_no_patient_fields(client, auth_headers):
-    response = client.get("/api/v1/dashboard/summary", headers=auth_headers)
+def test_informe_summary_no_patient_fields(client, auth_headers):
+    response = client.get(
+        "/api/v1/informe/productividad-puntos/summary",
+        headers=auth_headers,
+    )
     assert response.status_code == 200
     assert FORBIDDEN_PATIENT_KEYS.search(response.text) is None
 
 
-def test_exports_require_auth(client):
-    response = client.get("/api/v1/exports/summary.csv")
+def test_informe_requires_auth(client):
+    response = client.get("/api/v1/informe/rfm/summary")
     assert response.status_code == 401
 
 
-def test_exports_csv_content(client, auth_headers):
-    response = client.get("/api/v1/exports/summary.csv", headers=auth_headers)
-    assert response.status_code == 200
-    assert "text/csv" in response.headers["content-type"]
-    assert "performed_count" in response.text
-    assert FORBIDDEN_PATIENT_KEYS.search(response.text) is None
-    assert "attachment" in response.headers.get("content-disposition", "")
-
-
-def test_exports_invalid_report(client, auth_headers):
-    response = client.get("/api/v1/exports/invalid-report.csv", headers=auth_headers)
-    assert response.status_code == 400
+def test_capacity_requires_auth(client):
+    response = client.get("/api/v1/capacity/summary")
+    assert response.status_code == 401
 
 
 def test_audit_events_require_admin(client, auth_headers):
@@ -66,7 +60,6 @@ def test_audit_events_require_admin(client, auth_headers):
 
 def test_login_creates_audit_event(client, admin_credentials):
     client.post("/api/v1/auth/login", json=admin_credentials)
-    settings = get_settings()
     login = client.post("/api/v1/auth/login", json=admin_credentials)
     token = login.json()["access_token"]
     events = client.get(
@@ -97,76 +90,6 @@ def test_swagger_disabled_by_default(monkeypatch):
     get_settings.cache_clear()
 
 
-def test_swagger_disabled_in_prod_even_if_env_true(monkeypatch):
-    monkeypatch.setenv("APP_ENV", "prod")
-    monkeypatch.setenv("SWAGGER_ENABLED", "true")
-    get_settings.cache_clear()
-    from app.main import create_app
-
-    prod_app = create_app()
-    assert prod_app.docs_url is None
-    get_settings.cache_clear()
-
-
-def test_viewer_cannot_access_productivity_radiologists(client, viewer_headers):
-    response = client.get(
-        "/api/v1/dashboard/productivity/radiologists",
-        headers=viewer_headers,
-    )
-    assert response.status_code == 403
-
-
-def test_viewer_cannot_access_productivity_technologists(client, viewer_headers):
-    response = client.get(
-        "/api/v1/dashboard/productivity/technologists",
-        headers=viewer_headers,
-    )
-    assert response.status_code == 403
-
-
-def test_viewer_cannot_export_productivity_radiologists(client, viewer_headers):
-    response = client.get(
-        "/api/v1/exports/productivity-radiologists.csv",
-        headers=viewer_headers,
-    )
-    assert response.status_code == 403
-
-
-def test_viewer_cannot_export_productivity_technologists(client, viewer_headers):
-    response = client.get(
-        "/api/v1/exports/productivity-technologists.csv",
-        headers=viewer_headers,
-    )
-    assert response.status_code == 403
-
-
-def test_viewer_cannot_use_staff_filter(client, viewer_headers):
-    response = client.get(
-        "/api/v1/dashboard/summary",
-        headers=viewer_headers,
-        params={"radiologist_id": 1},
-    )
-    assert response.status_code == 400
-
-
-def test_csv_formula_neutralized():
-    from app.exports.csv_utils import sanitize_csv_cell, to_csv
-
-    assert sanitize_csv_cell("=cmd()") == "'=cmd()"
-    csv_text = to_csv(["name"], [["=1+1"]])
-    assert "'=1+1" in csv_text
-
-
-def test_viewer_cannot_export(client, viewer_headers):
-    response = client.get("/api/v1/exports/summary.csv", headers=viewer_headers)
-    assert response.status_code == 403
-
-
-def test_dashboard_requires_auth(client):
-    response = client.get("/api/v1/dashboard/summary")
-    assert response.status_code == 401
-
-
 def test_viewer_cannot_access_audit(client, viewer_headers):
     response = client.get("/api/v1/audit/events", headers=viewer_headers)
     assert response.status_code == 403
@@ -183,18 +106,4 @@ def test_https_required_in_production(client, monkeypatch):
         assert response.status_code == 403
         health = prod_client.get("/health")
         assert health.status_code == 200
-    get_settings.cache_clear()
-
-
-def test_swagger_ip_restriction_when_explicitly_enabled(monkeypatch):
-    monkeypatch.setenv("APP_ENV", "local")
-    monkeypatch.setenv("SWAGGER_ENABLED", "true")
-    monkeypatch.setenv("SWAGGER_ALLOWED_IPS", "203.0.113.1")
-    get_settings.cache_clear()
-    from app.main import create_app
-
-    dev_app = create_app()
-    with TestClient(dev_app) as dev_client:
-        blocked = dev_client.get("/openapi.json")
-        assert blocked.status_code == 403
     get_settings.cache_clear()

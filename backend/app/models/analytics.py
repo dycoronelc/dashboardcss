@@ -14,6 +14,7 @@ from sqlalchemy import (
     String,
     func,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -207,3 +208,229 @@ class SlaRule(Base):
     )
     sla_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+
+class DimExecutingUnit(Base):
+    __tablename__ = "dim_executing_unit"
+    __table_args__ = (
+        CheckConstraint(
+            "unit_type IN ('HOSPITAL','POLICLINICA','ULAPS','OTHER')",
+            name="ck_dim_executing_unit_type",
+        ),
+        {"schema": "analytics"},
+    )
+
+    ue_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    source_org_key: Mapped[int] = mapped_column(Integer, unique=True, nullable=False)
+    ue_code: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
+    ue_name: Mapped[str] = mapped_column(String(180), nullable=False)
+    unit_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    shifts_enabled: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    province: Mapped[str | None] = mapped_column(String(80))
+    city: Mapped[str | None] = mapped_column(String(80))
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+
+class DimNormModality(Base):
+    __tablename__ = "dim_norm_modality"
+    __table_args__ = {"schema": "analytics"}
+
+    norm_modality_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    norm_code: Mapped[str] = mapped_column(String(40), unique=True, nullable=False)
+    norm_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    equipment_studies_per_hour: Mapped[Decimal] = mapped_column(Numeric(8, 2), nullable=False)
+    physician_studies_per_hour: Mapped[Decimal] = mapped_column(Numeric(8, 2), nullable=False)
+    technologist_studies_per_hour: Mapped[Decimal] = mapped_column(Numeric(8, 2), nullable=False)
+    physician_points_per_hour: Mapped[Decimal] = mapped_column(Numeric(8, 2), nullable=False)
+    technologist_points_per_hour: Mapped[Decimal] = mapped_column(Numeric(8, 2), nullable=False)
+    shift_hours: Mapped[Decimal] = mapped_column(Numeric(4, 2), nullable=False, default=Decimal("8"))
+    capacity_factor: Mapped[Decimal] = mapped_column(
+        Numeric(4, 3), nullable=False, default=Decimal("0.80")
+    )
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+
+class DimModalityNormMap(Base):
+    __tablename__ = "dim_modality_norm_map"
+    __table_args__ = {"schema": "analytics"}
+
+    map_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    modality_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("analytics.dim_modality.modality_id"), unique=True, nullable=False
+    )
+    norm_modality_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("analytics.dim_norm_modality.norm_modality_id"), nullable=False
+    )
+    match_rule: Mapped[str | None] = mapped_column(String(120))
+
+
+class FactCapacityMonthlySnapshot(Base):
+    __tablename__ = "fact_capacity_monthly_snapshot"
+    __table_args__ = {"schema": "analytics"}
+
+    snapshot_month: Mapped[date] = mapped_column(Date, primary_key=True)
+    ue_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("analytics.dim_executing_unit.ue_id"), primary_key=True
+    )
+    active_equipment_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    active_technologist_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    active_radiologist_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    loaded_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class AggShiftProduction(Base):
+    __tablename__ = "agg_shift_production"
+    __table_args__ = {"schema": "analytics"}
+
+    metric_month: Mapped[date] = mapped_column(Date, primary_key=True)
+    ue_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("analytics.dim_executing_unit.ue_id"), primary_key=True
+    )
+    shift_code: Mapped[str] = mapped_column(String(20), primary_key=True)
+    modality_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("analytics.dim_modality.modality_id"), primary_key=True
+    )
+    norm_modality_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("analytics.dim_norm_modality.norm_modality_id")
+    )
+    performed_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    reported_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    points_sum: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=0)
+    active_equipment_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    active_technologist_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    active_radiologist_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class AggRadiologistPointsMonthly(Base):
+    __tablename__ = "agg_radiologist_points_monthly"
+    __table_args__ = {"schema": "analytics"}
+
+    metric_month: Mapped[date] = mapped_column(Date, primary_key=True)
+    ue_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("analytics.dim_executing_unit.ue_id"), primary_key=True
+    )
+    radiologist_key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    radiologist_label: Mapped[str] = mapped_column(String(120), nullable=False)
+    study_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    points_sum: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=0)
+
+
+class AggMammographyTiming(Base):
+    __tablename__ = "agg_mammography_timing"
+    __table_args__ = (
+        CheckConstraint(
+            "timing_type IN ('Agenda','Informe','Total','Productividad')",
+            name="ck_agg_mammography_timing_type",
+        ),
+        {"schema": "analytics"},
+    )
+
+    metric_month: Mapped[date] = mapped_column(Date, primary_key=True)
+    ue_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("analytics.dim_executing_unit.ue_id"), primary_key=True
+    )
+    timing_type: Mapped[str] = mapped_column(String(20), primary_key=True)
+    avg_days: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
+    metric_value: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=0)
+    sample_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class AggRfmProcedure(Base):
+    __tablename__ = "agg_rfm_procedure"
+    __table_args__ = {"schema": "analytics"}
+
+    metric_month: Mapped[date] = mapped_column(Date, primary_key=True)
+    ue_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("analytics.dim_executing_unit.ue_id"), primary_key=True
+    )
+    procedure_code: Mapped[str] = mapped_column(String(40), primary_key=True)
+    procedure_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    last_order_date: Mapped[date | None] = mapped_column(Date)
+    order_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    points_sum: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=0)
+    r_score: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    f_score: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    m_score: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    combined_score: Mapped[Decimal] = mapped_column(Numeric(6, 2), nullable=False)
+    rfm_code: Mapped[str] = mapped_column(String(10), nullable=False)
+
+
+class AggRfmRadiologist(Base):
+    __tablename__ = "agg_rfm_radiologist"
+    __table_args__ = {"schema": "analytics"}
+
+    metric_month: Mapped[date] = mapped_column(Date, primary_key=True)
+    ue_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("analytics.dim_executing_unit.ue_id"), primary_key=True
+    )
+    radiologist_key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    radiologist_label: Mapped[str] = mapped_column(String(120), nullable=False)
+    last_report_date: Mapped[date | None] = mapped_column(Date)
+    study_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    points_sum: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=0)
+
+
+class AggLunitMammography(Base):
+    __tablename__ = "agg_lunit_mammography"
+    __table_args__ = {"schema": "analytics"}
+
+    metric_month: Mapped[date] = mapped_column(Date, primary_key=True)
+    ue_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("analytics.dim_executing_unit.ue_id"), primary_key=True
+    )
+    priority_band: Mapped[str] = mapped_column(String(30), primary_key=True)
+    performed_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    reported_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    avg_report_days: Mapped[Decimal | None] = mapped_column(Numeric(8, 2))
+
+
+class AggLunitChest(Base):
+    __tablename__ = "agg_lunit_chest"
+    __table_args__ = {"schema": "analytics"}
+
+    metric_month: Mapped[date] = mapped_column(Date, primary_key=True)
+    ue_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("analytics.dim_executing_unit.ue_id"), primary_key=True
+    )
+    priority_band: Mapped[str] = mapped_column(String(30), primary_key=True)
+    performed_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    reported_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    high_risk_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class AggLunitBand(Base):
+    """Agregados Lunit por programa (mamas/tórax) y tipo de banda IA."""
+
+    __tablename__ = "agg_lunit_band"
+    __table_args__ = (
+        CheckConstraint("program IN ('MAMAS','CHEST')", name="ck_agg_lunit_band_program"),
+        {"schema": "analytics"},
+    )
+
+    metric_month: Mapped[date] = mapped_column(Date, primary_key=True)
+    ue_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("analytics.dim_executing_unit.ue_id"), primary_key=True
+    )
+    program: Mapped[str] = mapped_column(String(10), primary_key=True)
+    band_type: Mapped[str] = mapped_column(String(20), primary_key=True)
+    band_label: Mapped[str] = mapped_column(String(40), primary_key=True)
+    performed_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    reported_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    avg_report_days: Mapped[Decimal | None] = mapped_column(Numeric(8, 2))
+    high_risk_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class AggMammographyBirads(Base):
+    __tablename__ = "agg_mammography_birads"
+    __table_args__ = {"schema": "analytics"}
+
+    metric_month: Mapped[date] = mapped_column(Date, primary_key=True)
+    ue_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("analytics.dim_executing_unit.ue_id"), primary_key=True
+    )
+    birads_code: Mapped[str] = mapped_column(String(10), primary_key=True)
+    birads_description: Mapped[str] = mapped_column(String(120), nullable=False)
+    study_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    reported_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)

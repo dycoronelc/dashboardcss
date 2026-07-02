@@ -1,6 +1,7 @@
 import { Navigate, Outlet } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { PageLoading } from "@/components/LoadingSkeleton";
+import { DEFAULT_INFORME_PATH } from "@/config/navigation";
 
 /** Requiere sesión activa y must_change_password=true. */
 export function ChangePasswordRoute() {
@@ -19,7 +20,7 @@ export function ChangePasswordRoute() {
   }
 
   if (!requiresPasswordChange) {
-    return <Navigate to="/app/dashboard/ejecutivo" replace />;
+    return <Navigate to={DEFAULT_INFORME_PATH} replace />;
   }
 
   return <Outlet />;

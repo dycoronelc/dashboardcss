@@ -73,6 +73,56 @@ python -m app.etl.jobs nightly
 python -m app.etl.jobs nightly --days 7
 ```
 
+### ETL capacidad CSS (UE, snapshot mensual, producción por turno)
+
+Tras `alembic upgrade head` (migración `003`):
+
+```powershell
+# Catálogo de Unidades Ejecutoras (Oracle → dim_executing_unit)
+python -m app.etl.jobs sync-ue
+
+# Snapshot mensual: equipos, técnicos y radiólogos activos por UE
+python -m app.etl.jobs monthly-snapshot
+python -m app.etl.jobs monthly-snapshot --month 2026-03-01
+
+# Agregados diarios por UE + turno + modalidad (ventana móvil)
+python -m app.etl.jobs shift-production
+python -m app.etl.jobs shift-production --days 45
+
+# Los tres jobs en secuencia
+python -m app.etl.jobs capacity-all --days 45
+```
+
+### Job nocturno recomendado (un solo comando)
+
+Encadena `nightly` → `shift-production` → `monthly-snapshot` → `sync-ue` (domingos por defecto), con **lock** anti-solapamiento y log en `backend/logs/etl-nightly-YYYYMMDD.log`:
+
+```powershell
+python -m app.etl.jobs nightly-all
+python -m app.etl.jobs nightly-all --days 45
+python -m app.etl.jobs nightly-all --sync-ue          # forzar catálogo UE
+python -m app.etl.jobs nightly-all --continue-on-error
+```
+
+Scripts de servidor:
+
+```bash
+chmod +x /opt/apps/dashboard/scripts/run-etl-nightly.sh
+/opt/apps/dashboard/scripts/run-etl-nightly.sh
+```
+
+Cron (reemplaza el job `nightly` suelto):
+
+```cron
+0 2 * * * /opt/apps/dashboard/scripts/run-etl-nightly.sh >> /opt/apps/dashboard/logs/cron-etl.log 2>&1
+```
+
+Códigos de salida: `0` OK, `1` fallo, `2` parcial (`PARTIAL`), `3` otra instancia en ejecución.
+
+Variables opcionales en `.env`: `ETL_LOCK_PATH`, `ETL_LOG_DIR`, `ETL_SYNC_UE_WEEKDAY` (6=domingo, -1=cada noche).
+
+Tablas nuevas en `analytics`: `dim_executing_unit`, `dim_norm_modality`, `dim_modality_norm_map`, `fact_capacity_monthly_snapshot`, `agg_shift_production`.
+
 Variables relevantes en `.env`:
 - `ORACLE_*` — conexión RIS
 - `ORACLE_REPORTING_TIME_VIEW` — vista de tiempos (`VWREPORTINGTIME2` en este hospital)

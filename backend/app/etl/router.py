@@ -6,7 +6,7 @@ from fastapi import APIRouter, BackgroundTasks, Query, Request
 from app.audit.service import log_event
 from app.core.deps import AdminUser, DbSession, get_client_ip
 from app.etl import schemas
-from app.etl.pipeline import run_etl
+from app.etl.informe_pipeline import run_informe_all
 from app.etl.public_errors import ETL_PUBLIC_ERROR_MESSAGE
 from sqlalchemy import func, select
 
@@ -59,20 +59,14 @@ def trigger_etl(
         details={"lookback_days": lookback_days, "async_run": async_run},
     )
     if async_run:
-        from app.core.database import SessionLocal
-
         def _job():
-            session = SessionLocal()
-            try:
-                run_etl(session, lookback_days=lookback_days)
-            finally:
-                session.close()
+            run_informe_all(lookback_days=lookback_days)
 
         background_tasks.add_task(_job)
         return schemas.EtlTriggerResponse(
             run_id=uuid.uuid4(),
             status="RUNNING",
-            message="ETL iniciado en segundo plano.",
+            message="ETL informe iniciado en segundo plano.",
             extracted_count=0,
             inserted_count=0,
             skipped_count=0,
@@ -80,7 +74,20 @@ def trigger_etl(
         )
 
     try:
-        result = run_etl(db, lookback_days=lookback_days)
+        steps = run_informe_all(lookback_days=lookback_days)
+        failed = [s for s in steps if s.status != "SUCCESS"]
+        rows = sum(s.rows_processed for s in steps)
+        status = "SUCCESS" if not failed else "FAILED"
+        message = "ETL informe finalizado." if not failed else ETL_PUBLIC_ERROR_MESSAGE
+        return schemas.EtlTriggerResponse(
+            run_id=uuid.uuid4(),
+            status=status,
+            message=message,
+            extracted_count=rows,
+            inserted_count=rows,
+            skipped_count=0,
+            aggregate_rows=rows,
+        )
     except Exception as exc:  # noqa: BLE001
         logger.exception("etl_trigger_unhandled", error=str(exc))
         return schemas.EtlTriggerResponse(
@@ -92,17 +99,3 @@ def trigger_etl(
             skipped_count=0,
             aggregate_rows=0,
         )
-
-    message = result.message or "ETL finalizado."
-    if result.status.upper() == "FAILED":
-        message = ETL_PUBLIC_ERROR_MESSAGE
-
-    return schemas.EtlTriggerResponse(
-        run_id=uuid.UUID(result.run_id),
-        status=result.status,
-        message=message,
-        extracted_count=result.extracted_count,
-        inserted_count=result.inserted_count,
-        skipped_count=result.skipped_count,
-        aggregate_rows=result.aggregate_rows,
-    )

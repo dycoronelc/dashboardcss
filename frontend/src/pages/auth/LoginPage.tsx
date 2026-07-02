@@ -4,6 +4,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useAuth } from "@/context/AuthContext";
+import { DEFAULT_INFORME_PATH } from "@/config/navigation";
 import { ApiRequestError } from "@/api/client";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -35,7 +36,7 @@ export function LoginPage() {
       return <Navigate to="/change-password" replace />;
     }
     const from = (location.state as { from?: { pathname: string } })?.from?.pathname;
-    return <Navigate to={from ?? "/app/dashboard/ejecutivo"} replace />;
+    return <Navigate to={from ?? DEFAULT_INFORME_PATH} replace />;
   }
 
   const onSubmit = async (data: FormData) => {
@@ -49,7 +50,7 @@ export function LoginPage() {
         navigate("/change-password", { replace: true });
         return;
       }
-      navigate("/app/dashboard/ejecutivo", { replace: true });
+      navigate(DEFAULT_INFORME_PATH, { replace: true });
     } catch (e) {
       setError(
         e instanceof ApiRequestError
@@ -88,7 +89,7 @@ export function LoginPage() {
       </form>
 
       <p className="mt-4 text-center text-sm">
-        <Link to="/forgot-password" className="text-ps-teal hover:underline">
+        <Link to="/forgot-password" className="text-css-blue hover:underline">
           ¿Olvidó su contraseña?
         </Link>
       </p>

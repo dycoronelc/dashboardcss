@@ -38,7 +38,8 @@ export function EtlPage() {
         res.status.toUpperCase() === "FAILED" ? ETL_ERROR_MESSAGE : `${res.status}: ${res.message}`;
       setResult(msg);
       qc.invalidateQueries({ queryKey: ["etl", "runs"] });
-      qc.invalidateQueries({ queryKey: ["dashboard", "filter-options"] });
+      qc.invalidateQueries({ queryKey: ["informe", "filter-options"] });
+      qc.invalidateQueries({ queryKey: ["capacity", "filter-options"] });
     },
     onError: () => {
       setResult(ETL_ERROR_MESSAGE);

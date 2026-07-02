@@ -4,10 +4,10 @@ import type { ButtonHTMLAttributes } from "react";
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 
 const variants: Record<Variant, string> = {
-  primary: "bg-ps-navy text-white hover:bg-ps-blue shadow-sm",
-  secondary: "bg-white border border-ps-blue/30 text-ps-navy hover:bg-ps-aqua",
-  ghost: "bg-transparent text-ps-navy hover:bg-ps-aqua/60",
-  danger: "bg-ps-red text-white hover:opacity-90",
+  primary: "bg-css-blue text-white hover:bg-css-navy shadow-sm",
+  secondary: "bg-white border border-css-blue/30 text-css-navy hover:bg-css-aqua",
+  ghost: "bg-transparent text-css-navy hover:bg-css-aqua/60",
+  danger: "bg-css-red text-white hover:opacity-90",
 };
 
 export function Button({

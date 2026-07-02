@@ -55,12 +55,6 @@ def run_migrations_online() -> None:
     )
 
     with connectable.connect() as connection:
-        # La migración 001 crea muchas tablas; en PG corporativo suele existir
-        # idle_in_transaction_session_timeout (p. ej. 60s) y corta la conexión.
-        connection.execute(text("SET SESSION idle_in_transaction_session_timeout = '0'"))
-        connection.execute(text("SET SESSION statement_timeout = '0'"))
-        connection.execute(text("SET SESSION lock_timeout = '600s'"))
-
         context.configure(
             connection=connection,
             target_metadata=target_metadata,
@@ -69,6 +63,10 @@ def run_migrations_online() -> None:
         )
 
         with context.begin_transaction():
+            # Dentro de la transacción de Alembic (evita rollback al cerrar la conexión).
+            connection.execute(text("SET SESSION idle_in_transaction_session_timeout = '0'"))
+            connection.execute(text("SET SESSION statement_timeout = '0'"))
+            connection.execute(text("SET SESSION lock_timeout = '600s'"))
             context.run_migrations()
 
 

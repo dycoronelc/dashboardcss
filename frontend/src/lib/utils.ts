@@ -55,3 +55,16 @@ export function defaultDateRange(): { dateFrom: string; dateTo: string } {
     dateTo: toDateInputValue(dateTo),
   };
 }
+
+export function toMonthInputValue(d: Date): string {
+  return d.toISOString().slice(0, 7);
+}
+
+export function defaultMonthRange(): { monthFrom: string; monthTo: string } {
+  const now = new Date();
+  const month = toMonthInputValue(now);
+  return {
+    monthFrom: month,
+    monthTo: month,
+  };
+}

@@ -1,32 +1,23 @@
 import { useId, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronUp, Filter, RotateCcw } from "lucide-react";
-import { fetchFilterOptions } from "@/api/dashboard";
+import { fetchInformeFilterOptions } from "@/api/informe";
 import { useFilters, type FilterState } from "@/context/FilterContext";
-import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
-import { ExportButton } from "@/components/ExportButton";
-import type { ExportReport } from "@/api/exports";
-import { cn, defaultDateRange } from "@/lib/utils";
+import { cn, defaultMonthRange } from "@/lib/utils";
 
 function countActiveFilters(filters: FilterState): number {
-  const defaults = defaultDateRange();
+  const defaults = defaultMonthRange();
   let count = 0;
 
-  if (filters.date_from !== defaults.dateFrom || filters.date_to !== defaults.dateTo) {
+  if (filters.month_from !== defaults.monthFrom || filters.month_to !== defaults.monthTo) {
     count += 1;
   }
-  if (filters.site_id != null) count += 1;
+  if (filters.ue_id != null) count += 1;
   if (filters.modality_id != null) count += 1;
-  if (filters.patient_class_id != null) count += 1;
-  if (filters.study_id != null) count += 1;
-  if (filters.equipment_id != null) count += 1;
-  if (filters.radiologist_id != null) count += 1;
-  if (filters.technologist_id != null) count += 1;
-  if (filters.status_group) count += 1;
-
+  if (filters.shift_code) count += 1;
   return count;
 }
 
@@ -57,35 +48,26 @@ function FilterSelect({
   );
 }
 
-type FilterBarProps = {
-  exportReport?: ExportReport;
-};
-
-export function FilterBar({ exportReport }: FilterBarProps) {
+export function FilterBar() {
   const { filters, setFilters, resetFilters } = useFilters();
-  const { isAdmin, isManager } = useAuth();
   const [expanded, setExpanded] = useState(true);
 
   const optionsQuery = useQuery({
-    queryKey: ["dashboard", "filter-options"],
-    queryFn: fetchFilterOptions,
+    queryKey: ["informe", "filter-options"],
+    queryFn: fetchInformeFilterOptions,
     staleTime: 5 * 60_000,
   });
 
   const activeCount = useMemo(() => countActiveFilters(filters), [filters]);
   const hasActiveFilters = activeCount > 0;
-
-  const opts = optionsQuery.data;
-  const showStaff = isAdmin || isManager;
-  const dateFromId = useId();
-  const dateToId = useId();
-  const statusId = useId();
+  const monthFromId = useId();
+  const monthToId = useId();
 
   return (
     <div
       className={cn(
         "rounded-xl border bg-white shadow-card transition-colors",
-        hasActiveFilters ? "border-ps-teal/40 ring-1 ring-ps-teal/20" : "border-ps-blue/10",
+        hasActiveFilters ? "border-css-teal/40 ring-1 ring-css-teal/20" : "border-css-blue/10",
       )}
     >
       <div className="flex items-center justify-between gap-3 px-4 py-3">
@@ -93,21 +75,20 @@ export function FilterBar({ exportReport }: FilterBarProps) {
           <span
             className={cn(
               "relative flex size-9 shrink-0 items-center justify-center rounded-lg",
-              hasActiveFilters ? "bg-ps-teal/15 text-ps-teal" : "bg-ps-aqua text-ps-navy",
+              hasActiveFilters ? "bg-css-teal/15 text-css-teal" : "bg-css-aqua text-css-navy",
             )}
-            title={hasActiveFilters ? `${activeCount} filtro(s) aplicado(s)` : "Sin filtros adicionales"}
           >
             <Filter size={18} />
             {hasActiveFilters && (
-              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-ps-teal px-1 text-[10px] font-bold text-white">
+              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-css-teal px-1 text-[10px] font-bold text-white">
                 {activeCount}
               </span>
             )}
           </span>
           <div className="min-w-0">
-            <h2 className="text-sm font-semibold text-ps-navy">Filtros</h2>
+            <h2 className="text-sm font-semibold text-css-navy">Filtros</h2>
             {!expanded && hasActiveFilters && (
-              <p className="truncate text-xs text-ps-teal">
+              <p className="truncate text-xs text-css-teal">
                 {activeCount} filtro{activeCount !== 1 ? "s" : ""} aplicado
                 {activeCount !== 1 ? "s" : ""}
               </p>
@@ -116,26 +97,17 @@ export function FilterBar({ exportReport }: FilterBarProps) {
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
-          {exportReport && <ExportButton report={exportReport} />}
           {hasActiveFilters && (
-            <Button
-              type="button"
-              variant="ghost"
-              className="!px-2 !py-1 text-xs"
-              onClick={resetFilters}
-              title="Restablecer filtros"
-            >
+            <Button type="button" variant="ghost" className="!px-2 !py-1 text-xs" onClick={resetFilters}>
               <RotateCcw size={14} />
               <span className="hidden sm:inline">Restablecer</span>
             </Button>
           )}
           <button
             type="button"
-            className="flex size-9 items-center justify-center rounded-lg text-ps-navy transition hover:bg-ps-aqua"
+            className="flex size-9 items-center justify-center rounded-lg text-css-navy transition hover:bg-css-aqua"
             onClick={() => setExpanded((e) => !e)}
             aria-expanded={expanded}
-            aria-label={expanded ? "Ocultar filtros" : "Mostrar filtros"}
-            title={expanded ? "Ocultar filtros" : "Mostrar filtros"}
           >
             {expanded ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
           </button>
@@ -143,90 +115,45 @@ export function FilterBar({ exportReport }: FilterBarProps) {
       </div>
 
       {expanded && (
-        <div className="grid gap-3 border-t border-ps-blue/10 px-4 pb-4 pt-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6">
-          <label htmlFor={dateFromId} className="flex flex-col gap-1 text-xs font-medium text-ps-gray700/80">
-            Desde
+        <div className="grid gap-3 border-t border-css-blue/10 px-4 pb-4 pt-3 sm:grid-cols-2 lg:grid-cols-5">
+          <label htmlFor={monthFromId} className="flex flex-col gap-1 text-xs font-medium text-ps-gray700/80">
+            Mes desde
             <Input
-              id={dateFromId}
-              type="date"
-              value={filters.date_from}
-              onChange={(e) => setFilters({ date_from: e.target.value })}
+              id={monthFromId}
+              type="month"
+              value={filters.month_from}
+              onChange={(e) => setFilters({ month_from: e.target.value })}
             />
           </label>
-          <label htmlFor={dateToId} className="flex flex-col gap-1 text-xs font-medium text-ps-gray700/80">
-            Hasta
+          <label htmlFor={monthToId} className="flex flex-col gap-1 text-xs font-medium text-ps-gray700/80">
+            Mes hasta
             <Input
-              id={dateToId}
-              type="date"
-              value={filters.date_to}
-              onChange={(e) => setFilters({ date_to: e.target.value })}
+              id={monthToId}
+              type="month"
+              value={filters.month_to}
+              onChange={(e) => setFilters({ month_to: e.target.value })}
             />
           </label>
-          {opts && (
+          {optionsQuery.data && (
             <>
               <FilterSelect
-                label="Sede"
-                value={filters.site_id != null ? String(filters.site_id) : ""}
-                onChange={(v) => setFilters({ site_id: v ? Number(v) : undefined })}
-                options={opts.sites}
+                label="Unidad ejecutora"
+                value={filters.ue_id != null ? String(filters.ue_id) : ""}
+                onChange={(v) => setFilters({ ue_id: v ? Number(v) : undefined })}
+                options={optionsQuery.data.executing_units}
               />
               <FilterSelect
                 label="Modalidad"
                 value={filters.modality_id != null ? String(filters.modality_id) : ""}
                 onChange={(v) => setFilters({ modality_id: v ? Number(v) : undefined })}
-                options={opts.modalities}
+                options={optionsQuery.data.modalities}
               />
               <FilterSelect
-                label="Tipo paciente"
-                value={filters.patient_class_id != null ? String(filters.patient_class_id) : ""}
-                onChange={(v) =>
-                  setFilters({ patient_class_id: v ? Number(v) : undefined })
-                }
-                options={opts.patient_classes}
+                label="Turno"
+                value={filters.shift_code ?? ""}
+                onChange={(v) => setFilters({ shift_code: v || undefined })}
+                options={optionsQuery.data.shifts}
               />
-              <FilterSelect
-                label="Equipo"
-                value={filters.equipment_id != null ? String(filters.equipment_id) : ""}
-                onChange={(v) => setFilters({ equipment_id: v ? Number(v) : undefined })}
-                options={opts.equipment}
-              />
-              {showStaff && (
-                <>
-                  <FilterSelect
-                    label="Radiólogo"
-                    value={filters.radiologist_id != null ? String(filters.radiologist_id) : ""}
-                    onChange={(v) =>
-                      setFilters({ radiologist_id: v ? Number(v) : undefined })
-                    }
-                    options={opts.radiologists}
-                  />
-                  <FilterSelect
-                    label="Técnico"
-                    value={filters.technologist_id != null ? String(filters.technologist_id) : ""}
-                    onChange={(v) =>
-                      setFilters({ technologist_id: v ? Number(v) : undefined })
-                    }
-                    options={opts.technologists}
-                  />
-                </>
-              )}
-              <label htmlFor={statusId} className="flex flex-col gap-1 text-xs font-medium text-ps-gray700/80">
-                Estado
-                <Select
-                  id={statusId}
-                  value={filters.status_group ?? ""}
-                  onChange={(e) =>
-                    setFilters({ status_group: e.target.value || undefined })
-                  }
-                >
-                  <option value="">Todos</option>
-                  {opts.status_groups.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </Select>
-              </label>
             </>
           )}
         </div>

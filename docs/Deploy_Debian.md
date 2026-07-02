@@ -229,11 +229,25 @@ python -m app.etl.jobs ping-oracle
 python -m app.etl.jobs nightly
 ```
 
-Cron de ejemplo (02:00 diario):
+Cron de ejemplo (02:00 diario — job completo con lock):
 
 ```bash
 sudo -u dashboard crontab -e
 ```
+
+```cron
+0 2 * * * /opt/apps/dashboard/scripts/run-etl-nightly.sh >> /opt/apps/dashboard/logs/cron-etl.log 2>&1
+```
+
+Equivalente manual:
+
+```bash
+cd /opt/apps/dashboard/backend
+source .venv/bin/activate
+python -m app.etl.jobs nightly-all
+```
+
+Solo estudios (sin capacidad CSS):
 
 ```cron
 0 2 * * * cd /opt/apps/dashboard/backend && .venv/bin/python -m app.etl.jobs nightly >> /opt/apps/dashboard/logs/etl.log 2>&1

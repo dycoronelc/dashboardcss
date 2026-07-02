@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     )
 
     app_env: Literal["local", "dev", "prod"] = "prod"
-    app_name: str = "Dashboard Radiología Pacífica Salud"
+    app_name: str = "Informe integral de Imagenología — CSS"
 
     database_url: str = ""
 
@@ -42,6 +42,11 @@ class Settings(BaseSettings):
     etl_timezone: str = "America/Panama"
     etl_excluded_modalities: str = "IO,PX"
     etl_batch_size: int = 500
+    # Lock y logs del job nocturno (vacío = backend/tmp y backend/logs)
+    etl_lock_path: str = ""
+    etl_log_dir: str = ""
+    # Día semanal para sync-ue (0=lunes … 6=domingo). -1 = cada noche.
+    etl_sync_ue_weekday: int = 6
     staff_hash_salt: str = ""
     # Vacío = sin filtrar por tipo de paciente (recomendado hasta validar claves locales)
     etl_patient_class_keys: str = ""

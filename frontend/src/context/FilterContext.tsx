@@ -6,12 +6,12 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { defaultDateRange } from "@/lib/utils";
+import { defaultMonthRange } from "@/lib/utils";
 import type { DashboardFiltersParams } from "@/types/api";
 
 export type FilterState = {
-  date_from: string;
-  date_to: string;
+  month_from: string;
+  month_to: string;
   site_id?: number;
   modality_id?: number;
   patient_class_id?: number;
@@ -20,6 +20,8 @@ export type FilterState = {
   radiologist_id?: number;
   technologist_id?: number;
   status_group?: string;
+  ue_id?: number;
+  shift_code?: string;
 };
 
 type FilterContextValue = {
@@ -29,11 +31,11 @@ type FilterContextValue = {
   resetFilters: () => void;
 };
 
-const defaults = defaultDateRange();
+const defaults = defaultMonthRange();
 
 const initial: FilterState = {
-  date_from: defaults.dateFrom,
-  date_to: defaults.dateTo,
+  month_from: defaults.monthFrom,
+  month_to: defaults.monthTo,
 };
 
 const FilterContext = createContext<FilterContextValue | null>(null);
@@ -46,17 +48,17 @@ export function FilterProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const resetFilters = useCallback(() => {
-    const d = defaultDateRange();
+    const d = defaultMonthRange();
     setFilterState({
-      date_from: d.dateFrom,
-      date_to: d.dateTo,
+      month_from: d.monthFrom,
+      month_to: d.monthTo,
     });
   }, []);
 
   const apiParams = useMemo<DashboardFiltersParams>(
     () => ({
-      date_from: filters.date_from,
-      date_to: filters.date_to,
+      month_from: filters.month_from,
+      month_to: filters.month_to,
       site_id: filters.site_id,
       modality_id: filters.modality_id,
       patient_class_id: filters.patient_class_id,
@@ -65,6 +67,8 @@ export function FilterProvider({ children }: { children: ReactNode }) {
       radiologist_id: filters.radiologist_id,
       technologist_id: filters.technologist_id,
       status_group: filters.status_group,
+      ue_id: filters.ue_id,
+      shift_code: filters.shift_code,
     }),
     [filters],
   );

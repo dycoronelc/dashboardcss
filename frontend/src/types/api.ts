@@ -44,8 +44,8 @@ export type FilterOptionsResponse = {
 };
 
 export type DashboardFiltersParams = {
-  date_from?: string;
-  date_to?: string;
+  month_from?: string;
+  month_to?: string;
   site_id?: number;
   modality_id?: number;
   patient_class_id?: number;
@@ -54,6 +54,77 @@ export type DashboardFiltersParams = {
   radiologist_id?: number;
   technologist_id?: number;
   status_group?: string;
+  ue_id?: number;
+  shift_code?: string;
+};
+
+export type CapacityFiltersParams = Pick<
+  DashboardFiltersParams,
+  "month_from" | "month_to" | "ue_id" | "modality_id" | "shift_code"
+>;
+
+export type CapacityFilterOptionsResponse = {
+  executing_units: FilterOption[];
+  modalities: FilterOption[];
+  shifts: FilterOption[];
+  productivity_bands: string[];
+};
+
+export type CapacityModalityRow = {
+  modality_id: number;
+  modality_name: string;
+  norm_code: string | null;
+  performed_studies: number;
+  performed_points: number;
+  capacity_studies_equipment: number;
+  capacity_studies_technologist: number;
+  capacity_studies_radiologist: number;
+  capacity_studies_installed: number;
+  utilization_pct: number | null;
+  bottleneck: string;
+};
+
+export type CapacitySummaryResponse = {
+  month_from: string;
+  month_to: string;
+  ue_id: number | null;
+  ue_name: string | null;
+  shift_code: string | null;
+  performed_studies: number;
+  performed_points: number;
+  capacity_studies_equipment: number;
+  capacity_studies_technologist: number;
+  capacity_studies_radiologist: number;
+  capacity_studies_installed: number;
+  utilization_pct: number | null;
+  gap_studies: number;
+  productivity_band: string | null;
+  bottleneck: string;
+  active_equipment_count: number;
+  active_technologist_count: number;
+  active_radiologist_count: number;
+  capacity_factor: number;
+  shift_hours: number;
+  by_modality: CapacityModalityRow[];
+};
+
+export type CapacityScenarioRequest = {
+  month_from?: string;
+  month_to?: string;
+  equipment_adjustment?: number;
+  technologist_adjustment?: number;
+  radiologist_adjustment?: number;
+  ue_id?: number;
+  modality_id?: number;
+  shift_code?: string;
+};
+
+export type CapacityScenarioResponse = {
+  baseline: CapacitySummaryResponse;
+  scenario: CapacitySummaryResponse;
+  equipment_adjustment: number;
+  technologist_adjustment: number;
+  radiologist_adjustment: number;
 };
 
 export type SiteMetric = {

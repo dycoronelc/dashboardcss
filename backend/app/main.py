@@ -14,9 +14,9 @@ from app.core.middleware import (
     enforce_https_middleware,
     swagger_ip_guard_middleware,
 )
-from app.dashboard.router import router as dashboard_router
+from app.capacity.router import router as capacity_router
+from app.informe.router import router as informe_router
 from app.etl.router import router as etl_router
-from app.exports.router import router as exports_router
 from app.users.router import router as users_router
 
 logger = structlog.get_logger()
@@ -99,8 +99,8 @@ def create_app() -> FastAPI:
     application.include_router(auth_router)
     application.include_router(users_router)
     application.include_router(etl_router)
-    application.include_router(dashboard_router)
-    application.include_router(exports_router)
+    application.include_router(capacity_router)
+    application.include_router(informe_router)
     application.include_router(audit_router)
 
     @application.get("/health")
