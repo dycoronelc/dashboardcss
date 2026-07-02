@@ -1,0 +1,5 @@
+# Archivos que se ejecutan/interpretan en contenedores Linux deben conservar LF
+# aunque se editen en Windows (evita fallos como "exec: not found" o nginx roto).
+*.sh            text eol=lf
+Dockerfile      text eol=lf
+*.template      text eol=lf
